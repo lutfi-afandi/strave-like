@@ -4,4 +4,12 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/splash_bg</item>
     </style>
+
+    <!-- System splash (all API levels via core-splashscreen): brand mark on paper, then the
+         animated intro in Compose takes over seamlessly on the same background. -->
+    <style name="Theme.Jejak.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Jejak</item>
+    </style>
 </resources>

@@ -1,5 +1,23 @@
 package com.mecut.track.ui.home
 
+import kotlin.math.sin
+import kotlin.math.PI
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import com.mecut.track.ui.theme.Palette
+import com.mecut.track.ui.components.writeOn
+import androidx.compose.material.icons.rounded.WavingHand
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +85,8 @@ fun HomeDashboard(
     onStart: () -> Unit,
     onOpenActivity: (Long) -> Unit,
     onOpenHistory: () -> Unit,
+    playGreeting: Boolean = false,
+    onGreetingPlayed: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -75,14 +95,10 @@ fun HomeDashboard(
     ) {
         // Greeting
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                ScriptText("$greeting,", fontSize = 26.sp, brush = brandBrush())
-                Text(
-                    if (name.isBlank()) "Siap bergerak hari ini?" else "Halo, $name!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
+            AnimatedGreeting(
+                greeting, if (name.isBlank()) "Siap bergerak hari ini?" else "Halo, $name!",
+                playGreeting, onGreetingPlayed, Modifier.weight(1f),
+            )
             Avatar(name)
         }
         Spacer(Modifier.height(20.dp))
@@ -169,3 +185,48 @@ private fun StreakBadge(days: Int) {
         }
     }
 }
+
+/**
+ * "Selamat pagi," is written on left → right like brush lettering, a hand waves, and the headline
+ * rises in. Played once per app launch (the caller remembers it); otherwise shown static.
+ */
+@Composable
+private fun AnimatedGreeting(greeting: String, headline: String, play: Boolean, onPlayed: () -> Unit, modifier: Modifier = Modifier) {
+    val write = remember { Animatable(if (play) 0f else 1f) }
+    val rise = remember { Animatable(if (play) 0f else 1f) }
+    val wave = remember { Animatable(0f) }
+    val played by rememberUpdatedState(onPlayed)
+    LaunchedEffect(Unit) {
+        if (!play) return@LaunchedEffect
+        played() // mark immediately, so leaving mid-animation doesn't replay it
+        delay(200)
+        launch { write.animateTo(1f, tween(950, easing = LinearOutSlowInEasing)) }
+        launch { delay(380); rise.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
+        delay(900)
+        wave.animateTo(1f, tween(1400, easing = LinearEasing))
+    }
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScriptText("$greeting,", fontSize = 26.sp, brush = brandBrush(), modifier = Modifier.writeOn({ write.value }))
+            Icon(
+                Icons.Rounded.WavingHand, null, tint = Palette.Amber,
+                modifier = Modifier.size(24.dp).graphicsLayer {
+                    alpha = ((write.value - 0.75f) / 0.25f).coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(0.75f, 0.95f)
+                    rotationZ = waveAngle(wave.value)
+                },
+            )
+        }
+        Text(
+            headline, style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() }.graphicsLayer {
+                alpha = rise.value
+                translationY = (1f - rise.value) * 12.dp.toPx()
+            },
+        )
+    }
+}
+
+/** Two and a half damped waves of the hand, pivoting at the wrist. */
+private fun waveAngle(t: Float): Float =
+    if (t <= 0f || t >= 1f) 0f else (sin(t * 2 * PI * 2.5) * 20.0 * (1 - t)).toFloat()

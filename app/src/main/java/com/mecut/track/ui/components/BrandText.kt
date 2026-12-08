@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,14 +84,15 @@ fun ScriptText(
 /** The "jejak." wordmark: brush lettering with an amber full stop, like a finish marker. */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 30.sp, color: Color = Color.Unspecified) {
+    // A TextStyle brush would paint over every span, so the gradient goes on the word's own span.
+    val brush = brandBrush()
     val word = buildAnnotatedString {
-        append("jejak")
+        withStyle(if (color == Color.Unspecified) SpanStyle(brush = brush) else SpanStyle(color = color)) { append("jejak") }
         withStyle(SpanStyle(color = Palette.Amber)) { append(".") }
     }
     Text(
         word, modifier.padding(end = 6.dp),
-        style = TextStyle(fontFamily = KaushanScript, fontSize = fontSize, lineHeight = fontSize * 1.3, brush = if (color == Color.Unspecified) brandBrush() else null),
-        color = color,
+        style = TextStyle(fontFamily = KaushanScript, fontSize = fontSize, lineHeight = fontSize * 1.3),
     )
 }
 
@@ -100,3 +105,21 @@ fun HandNote(text: String, color: Color, modifier: Modifier = Modifier, fontSize
         color = color, maxLines = 1,
     )
 }
+
+/**
+ * Reveals content left → right like ink being written, with a soft feathered pen edge.
+ * [progress] is read at draw time, so animating it only redraws (no recomposition).
+ */
+fun Modifier.writeOn(progress: () -> Float, feather: Float = 0.18f): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val p = progress().coerceIn(0f, 1f)
+        if (p >= 1f) return@drawWithContent
+        val band = size.width * feather
+        val edge = -band + (size.width + band) * p
+        drawRect(
+            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = edge, endX = edge + band),
+            blendMode = BlendMode.DstIn,
+        )
+    }

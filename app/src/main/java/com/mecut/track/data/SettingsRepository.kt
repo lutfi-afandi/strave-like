@@ -15,6 +15,8 @@ data class Settings(
     val weightKg: Double = 65.0,
     val autoPause: Boolean = true,
     val keepScreenOn: Boolean = false,
+    /** False until the first-run setup (welcome → profile → permissions) has been completed or skipped. */
+    val onboarded: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -24,6 +26,7 @@ class SettingsRepository(private val context: Context) {
     private val weight = doublePreferencesKey("weight_kg")
     private val autoPause = booleanPreferencesKey("auto_pause")
     private val keepScreenOn = booleanPreferencesKey("keep_screen_on")
+    private val onboarded = booleanPreferencesKey("onboarded")
 
     val settings: Flow<Settings> = context.dataStore.data.map {
         Settings(
@@ -31,6 +34,7 @@ class SettingsRepository(private val context: Context) {
             weightKg = it[weight] ?: 65.0,
             autoPause = it[autoPause] ?: true,
             keepScreenOn = it[keepScreenOn] ?: false,
+            onboarded = it[onboarded] ?: false,
         )
     }
 
@@ -40,4 +44,5 @@ class SettingsRepository(private val context: Context) {
     suspend fun setWeight(kg: Double) = context.dataStore.edit { it[weight] = kg.coerceIn(20.0, 250.0) }
     suspend fun setAutoPause(enabled: Boolean) = context.dataStore.edit { it[autoPause] = enabled }
     suspend fun setKeepScreenOn(enabled: Boolean) = context.dataStore.edit { it[keepScreenOn] = enabled }
+    suspend fun setOnboarded() = context.dataStore.edit { it[onboarded] = true }
 }

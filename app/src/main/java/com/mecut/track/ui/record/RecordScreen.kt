@@ -127,6 +127,8 @@ fun RecordScreen(
         if (granted) manager.start(type) else launcher.launch(permissions)
     }
 
+    // Greeting animation plays once per launch, not on every return to this tab.
+    var greeted by rememberSaveable { mutableStateOf(false) }
     AnimatedContent(live.isActive, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "record") { active ->
         if (active) {
             ActiveRecording(
@@ -142,6 +144,7 @@ fun RecordScreen(
                 greeting = WeekCalc.greeting(now), name = settings.name, week = week, latest = history.firstOrNull(),
                 type = type, onType = { type = it }, onStart = start,
                 onOpenActivity = onOpenActivity, onOpenHistory = onOpenHistory,
+                playGreeting = !greeted, onGreetingPlayed = { greeted = true },
             )
         }
     }

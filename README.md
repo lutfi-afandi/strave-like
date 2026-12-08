@@ -14,6 +14,8 @@ stiker transparan untuk Instagram Story. Semua data tersimpan di HP (offline-fir
   latar transparan / polos / foto galeri / kamera.
   Bagikan ke aplikasi apa pun, simpan ke galeri, atau langsung ke Instagram Story.
 - Ekspor GPX (bisa diimpor ke Strava, Garmin, Komoot).
+- Splash + intro animasi (rute tergambar, wordmark "jejak." tertulis), sapaan beranimasi,
+  dan pengaturan awal 3 langkah saat pertama install (sambutan, profil, izin).
 
 ## Desain
 - Warna utama emerald `#059669`, tinta `#0E1A16` untuk tombol & pil statistik,
@@ -83,7 +85,8 @@ powershell -File tools\simulate_route.ps1 -Laps 3 -SpeedMps 3
 
 ## Build rilis
 ```powershell
-.\gradlew assembleRelease   # hasil di appuild\outputspkelease```
+.\gradlew assembleRelease   # hasil di appuild\outputspk
+elease```
 - `app-arm64-v8a-release.apk` (~15 MB): untuk hampir semua HP Android sekarang.
 - `app-armeabi-v7a-release.apk`: HP lama 32-bit. `app-x86_64-release.apk`: emulator.
 - `app-universal-release.apk` (~50 MB): jalan di semua perangkat, kalau ragu.
