@@ -19,8 +19,10 @@ stiker transparan untuk Instagram Story. Semua data tersimpan di HP (offline-fir
 - Warna utama emerald `#059669`, tinta `#0E1A16` untuk tombol & pil statistik,
   latar kertas `#F5F7F2`. Pendamping: amber (kalori, streak), biru kabut (waktu),
   coral (tombol selesai).
-- Font: Poppins (UI & angka), Raleway (judul, sapaan miring). Dibundel di `res/font/`,
-  lisensi SIL OFL.
+- Font: Poppins (UI & angka), Raleway (judul), Kaushan Script (wordmark "jejak.", sapaan,
+  judul aktivitas; bergradasi emerald→biru), Caveat (catatan tulisan tangan, mis. "tercepat!").
+  Dibundel di `res/font/`, lisensi SIL OFL. Komponen: `ScriptText`, `Wordmark`, `HandNote`
+  di `ui/components/BrandText.kt`.
 - Motif garis kontur topografi (`ui/components/Topo.kt`) di kartu beranda dan latar share.
 - Komponen bersama ada di `ui/components/` (PillTabs, InkButton, StatPill, StatTile, dll).
 
@@ -63,10 +65,12 @@ $env:JAVA_HOME = "$env:USERPROFILE\scoop\apps\temurin21-jdk\current"
 
 Laptop 16 GB: jangan build sambil emulator baru booting. `gradle.properties`
 sudah dibatasi (heap 1,5 GB, 2 worker, Kotlin in-process). Jalankan emulator dengan
-AVD ringan `Lite_API33` (720×1600, RAM 2 GB, data 2 GB):
+AVD ringan `Lite_API33` (720×1600, RAM 2 GB, data 2 GB). Selalu cold boot (`-no-snapshot`):
+memulihkan snapshot di laptop ini sering macet di layar hitam. Jalankan `adb shell sync`
+sebelum mematikan emulator supaya data aplikasi tidak hilang.
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Lite_API33 -no-boot-anim -no-snapshot-save -no-audio
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Lite_API33 -no-boot-anim -no-snapshot -no-audio
 ```
 
 ### Simulasi lari di emulator

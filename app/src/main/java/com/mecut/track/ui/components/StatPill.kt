@@ -1,9 +1,10 @@
 package com.mecut.track.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,10 +19,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mecut.track.ui.theme.Jejak
+import com.mecut.track.ui.theme.Poppins
 import com.mecut.track.ui.theme.statStyle
 
 data class StatItem(val label: String, val value: String, val unit: String = "")
@@ -41,12 +49,28 @@ fun StatPill(items: List<StatItem>, modifier: Modifier = Modifier, valueSize: In
                     .clearAndSetSemantics { contentDescription = "${item.label} ${item.value} ${item.unit}" },
             ) {
                 Text(item.label, style = MaterialTheme.typography.labelMedium, color = Jejak.colors.onInkMuted)
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.value, style = statStyle(valueSize), color = Jejak.colors.onInk, maxLines = 1)
-                    if (item.unit.isNotEmpty()) Text(item.unit, style = MaterialTheme.typography.labelMedium,
-                        color = Jejak.colors.onInkMuted, modifier = Modifier.padding(bottom = 3.dp))
-                }
+                ValueWithUnit(item.value, item.unit, valueSize, Jejak.colors.onInk, Jejak.colors.onInkMuted)
             }
         }
     }
+}
+
+/**
+ * A figure with its unit on one line ("2:40 /km"). On narrow layouts the whole line shrinks
+ * (down to ~60%) instead of the unit wrapping onto a second line.
+ */
+@Composable
+fun ValueWithUnit(value: String, unit: String, size: Int, color: Color, unitColor: Color, modifier: Modifier = Modifier) {
+    BasicText(
+        buildAnnotatedString {
+            append(value)
+            if (unit.isNotEmpty()) withStyle(
+                SpanStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.sp, color = unitColor),
+            ) { append(" $unit") }
+        },
+        modifier,
+        style = statStyle(size).copy(color = color),
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = (size * 0.6f).sp, maxFontSize = size.sp),
+    )
 }

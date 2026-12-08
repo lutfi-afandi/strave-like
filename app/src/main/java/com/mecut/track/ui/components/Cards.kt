@@ -1,13 +1,6 @@
 package com.mecut.track.ui.components
 
-import com.mecut.track.ui.theme.Poppins
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,19 +77,7 @@ fun StatTile(
                 Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), tint = accent) }
             }
             Column {
-                // Value and unit share one line; on narrow tiles the figure shrinks instead of the unit wrapping.
-                val muted = Jejak.colors.muted
-                BasicText(
-                    buildAnnotatedString {
-                        append(value)
-                        withStyle(SpanStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.sp, color = muted)) {
-                            append(" $unit")
-                        }
-                    },
-                    style = statStyle(22).copy(color = MaterialTheme.colorScheme.onSurface),
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 22.sp),
-                )
+                ValueWithUnit(value, unit, 22, MaterialTheme.colorScheme.onSurface, Jejak.colors.muted)
                 Text(label, style = MaterialTheme.typography.labelMedium, color = Jejak.colors.muted)
             }
         }
