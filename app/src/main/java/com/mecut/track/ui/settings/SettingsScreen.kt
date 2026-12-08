@@ -1,5 +1,6 @@
 package com.mecut.track.ui.settings
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,8 +106,12 @@ fun SettingsScreen() {
 
         Group("Tentang")
         JCard(Modifier.fillMaxWidth()) {
-            Text("Jejak ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
-            Text("Peta © OpenFreeMap, data © kontributor OpenStreetMap. Font Poppins & Raleway (SIL Open Font License).",
+            Row(verticalAlignment = Alignment.Bottom) {
+                com.mecut.track.ui.components.Wordmark(fontSize = 34.sp)
+                Text("versi ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = Jejak.colors.muted,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+            }
+            Text("Peta © OpenFreeMap, data © kontributor OpenStreetMap. Font Poppins, Raleway, Kaushan Script & Caveat (SIL Open Font License).",
                 style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
         }
     }

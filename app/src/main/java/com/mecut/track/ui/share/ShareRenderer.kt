@@ -47,8 +47,11 @@ object ShareRenderer {
     const val HEIGHT = 1920
     private const val EMERALD = 0xFF059669.toInt()
     private const val EMERALD_LIGHT = 0xFF34D399.toInt()
+    private const val EMERALD_DEEP = 0xFF047857.toInt()
 
-    private class Faces(val display: Typeface, val bold: Typeface, val semi: Typeface, val medium: Typeface)
+    private const val AMBER = 0xFFF4A63B.toInt()
+
+    private class Faces(val display: Typeface, val bold: Typeface, val semi: Typeface, val medium: Typeface, val script: Typeface)
     private var faces: Faces? = null
 
     private fun faces(context: Context): Faces = faces ?: Faces(
@@ -56,6 +59,7 @@ object ShareRenderer {
         bold = ResourcesCompat.getFont(context, R.font.poppins_bold) ?: Typeface.DEFAULT_BOLD,
         semi = ResourcesCompat.getFont(context, R.font.poppins_semibold) ?: Typeface.DEFAULT_BOLD,
         medium = ResourcesCompat.getFont(context, R.font.poppins_medium) ?: Typeface.DEFAULT,
+        script = ResourcesCompat.getFont(context, R.font.kaushan_script) ?: Typeface.DEFAULT_BOLD,
     ).also { faces = it }
 
     fun render(
@@ -132,6 +136,8 @@ object ShareRenderer {
     /** Strava-like centred sticker: three stats stacked, route underneath. */
     private fun minimal(c: Canvas, f: Faces, s: ShareContent, color: OverlayColor, shadow: Boolean) {
         val cx = WIDTH / 2f
+        scriptText(c, s.title, cx, 300f, 92f, f.script, gradientFor(color), outline = null, align = Paint.Align.CENTER,
+            shadow = true, maxWidth = WIDTH - 160f)
         var y = 420f
         val rows = listOf("Jarak" to "${s.distanceKm} km", s.speedLabel to "${s.speedValue}${s.speedUnit}", "Waktu" to s.duration)
         for ((label, value) in rows) {
@@ -147,9 +153,14 @@ object ShareRenderer {
     /** Huge distance number with a large route: magazine-cover feel. */
     private fun bold(c: Canvas, f: Faces, s: ShareContent, color: OverlayColor, shadow: Boolean) {
         val left = 80f
-        text(c, s.title, left, 210f, 56f, f.display, color.text, Paint.Align.LEFT, shadow)
-        text(c, s.subtitle, left, 268f, 34f, f.medium, color.text, Paint.Align.LEFT, shadow, alpha = 200)
-        val dist = paint(300f, f.bold, color.text, Paint.Align.LEFT, shadow).apply { letterSpacing = -0.05f }
+        scriptText(c, s.title, left, 220f, 84f, f.script, intArrayOf(color.text, color.text), outline = outlineFor(color),
+            align = Paint.Align.LEFT, shadow = true, maxWidth = WIDTH - left * 2)
+        text(c, s.subtitle, left, 282f, 34f, f.medium, color.text, Paint.Align.LEFT, shadow, alpha = 200)
+        val dist = paint(300f, f.bold, color.text, Paint.Align.LEFT, true).apply {
+            letterSpacing = -0.05f
+            val g = gradientFor(color)
+            shader = LinearGradient(0f, 580f - 220f, 0f, 580f, g[0], g[1], Shader.TileMode.CLAMP)
+        }
         c.drawText(s.distanceKm, left - 14f, 580f, dist)
         val w = dist.measureText(s.distanceKm)
         text(c, "km", left + w + 6f, 580f, 80f, f.semi, if (color == OverlayColor.WHITE) color.text else color.route, Paint.Align.LEFT, shadow)
@@ -176,8 +187,10 @@ object ShareRenderer {
         c.drawRoundRect(cardRect, 56f, 56f, bg)
         val fg = if (lightCard) Color.parseColor("#0E1A16") else Color.WHITE
         val pad = 60f
-        text(c, s.title, cardRect.left + pad, cardRect.top + 104f, 54f, f.display, fg, Paint.Align.LEFT, false, maxWidth = cardRect.width() - pad * 2)
-        text(c, s.subtitle, cardRect.left + pad, cardRect.top + 160f, 32f, f.medium, fg, Paint.Align.LEFT, false, alpha = 170)
+        scriptText(c, s.title, cardRect.left + pad, cardRect.top + 112f, 66f, f.script,
+            if (lightCard) intArrayOf(EMERALD_DEEP, EMERALD) else intArrayOf(Color.WHITE, EMERALD_LIGHT),
+            outline = null, align = Paint.Align.LEFT, shadow = false, maxWidth = cardRect.width() - pad * 2)
+        text(c, s.subtitle, cardRect.left + pad, cardRect.top + 166f, 32f, f.medium, fg, Paint.Align.LEFT, false, alpha = 170)
 
         val tile = RectF(cardRect.left + pad, cardRect.top + 210f, cardRect.left + pad + 320f, cardRect.top + 530f)
         val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -204,8 +217,57 @@ object ShareRenderer {
 
     // ---------- helpers ----------
 
-    private fun wordmark(c: Canvas, f: Faces, x: Float, y: Float, color: Int, align: Paint.Align, shadow: Boolean) =
-        text(c, "jejak.", x, y, 40f, f.display, color, align, shadow, alpha = 230)
+    /** "jejak." in brush script with an amber full stop (the finish marker). */
+    private fun wordmark(c: Canvas, f: Faces, x: Float, y: Float, color: Int, align: Paint.Align, shadow: Boolean) {
+        val word = paint(64f, f.script, color, Paint.Align.LEFT, shadow)
+        val dot = paint(64f, f.script, AMBER, Paint.Align.LEFT, shadow)
+        val total = word.measureText("jejak") + dot.measureText(".")
+        val start = when (align) {
+            Paint.Align.CENTER -> x - total / 2
+            Paint.Align.RIGHT -> x - total
+            else -> x
+        }
+        c.drawText("jejak", start, y, word)
+        c.drawText(".", start + word.measureText("jejak"), y, dot)
+    }
+
+    /** Vertical fill gradient (top, bottom) for headline text in each overlay colour. */
+    private fun gradientFor(color: OverlayColor) = when (color) {
+        OverlayColor.WHITE -> intArrayOf(Color.WHITE, Color.parseColor("#D3F1E3"))
+        OverlayColor.EMERALD -> intArrayOf(Color.WHITE, Color.parseColor("#6EE7B7"))
+        OverlayColor.INK -> intArrayOf(Color.parseColor("#0E1A16"), Color.parseColor("#047857"))
+    }
+
+    private fun outlineFor(color: OverlayColor) = when (color) {
+        OverlayColor.INK -> Color.parseColor("#A7E3C8")
+        else -> EMERALD
+    }
+
+    /**
+     * Brush-script line: optional outline stroked first (carrying the shadow), then a gradient fill on top.
+     * Long titles shrink to fit [maxWidth].
+     */
+    private fun scriptText(
+        c: Canvas, value: String, x: Float, y: Float, size: Float, face: Typeface, gradient: IntArray,
+        outline: Int?, align: Paint.Align, shadow: Boolean, maxWidth: Float,
+    ) {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; typeface = face; textAlign = align }
+        if (fill.measureText(value) > maxWidth) fill.textSize = size * maxWidth / fill.measureText(value)
+        val top = y - fill.textSize
+        if (outline != null) {
+            val stroke = Paint(fill).apply {
+                style = Paint.Style.STROKE; strokeWidth = fill.textSize * 0.14f; strokeJoin = Paint.Join.ROUND
+                this.color = outline
+                if (shadow) setShadowLayer(18f, 0f, 8f, 0x55000000)
+            }
+            c.drawText(value, x, y, stroke)
+        } else if (shadow) {
+            fill.setShadowLayer(16f, 0f, 6f, 0x55000000)
+        }
+        fill.color = gradient[0]
+        fill.shader = LinearGradient(0f, top, 0f, y, gradient[0], gradient[1], Shader.TileMode.CLAMP)
+        c.drawText(value, x, y, fill)
+    }
 
     private fun paint(size: Float, face: Typeface, color: Int, align: Paint.Align, shadow: Boolean) =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {

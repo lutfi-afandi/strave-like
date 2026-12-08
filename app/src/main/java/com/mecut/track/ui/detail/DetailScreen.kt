@@ -1,5 +1,13 @@
 package com.mecut.track.ui.detail
 
+import com.mecut.track.ui.components.brandBrush
+import com.mecut.track.ui.components.HandNote
+import com.mecut.track.ui.components.ScriptText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +135,11 @@ fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit) 
                     StatItem(if (d.type.usesPace) "Pace" else "Kecepatan", avg, unit),
                 ))
                 Spacer(Modifier.height(20.dp))
-                Text(d.activity.title, style = MaterialTheme.typography.headlineMedium)
+                ScriptText(
+                    d.activity.title, fontSize = 38.sp, brush = brandBrush(),
+                    shadow = Shadow(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), Offset(0f, 6f), 12f),
+                    modifier = Modifier.semantics { heading() },
+                )
                 Text(Format.date(d.activity.startTime), style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -223,6 +235,8 @@ private fun Splits(splits: List<Split>, usesPace: Boolean) {
                         if (isBest) {
                             Spacer(Modifier.size(6.dp))
                             Icon(Icons.Rounded.EmojiEvents, null, Modifier.size(14.dp), tint = Jejak.colors.amberSoft)
+                            Spacer(Modifier.size(6.dp))
+                            HandNote("tercepat!", Jejak.colors.amberSoft, fontSize = 17.sp)
                         }
                     }
                 }

@@ -63,10 +63,10 @@ $env:JAVA_HOME = "$env:USERPROFILE\scoop\apps\temurin21-jdk\current"
 
 Laptop 16 GB: jangan build sambil emulator baru booting. `gradle.properties`
 sudah dibatasi (heap 1,5 GB, 2 worker, Kotlin in-process). Jalankan emulator dengan
-RAM 2 GB:
+AVD ringan `Lite_API33` (720×1600, RAM 2 GB, data 2 GB):
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Pixel_7 -memory 2048 -no-boot-anim
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Lite_API33 -no-boot-anim -no-snapshot-save -no-audio
 ```
 
 ### Simulasi lari di emulator

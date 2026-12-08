@@ -1,5 +1,6 @@
 package com.mecut.track.ui.history
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,7 +122,9 @@ private fun EmptyHistory(onStart: () -> Unit) {
             .topoBackground(Jejak.colors.topo.copy(alpha = 0.14f), seed = 23, hills = 2, rings = 7),
     ) {
         Column(Modifier.padding(24.dp)) {
-            Text("Jejak pertamamu\nmenunggu.", style = MaterialTheme.typography.headlineMedium, color = Jejak.colors.onMint)
+            com.mecut.track.ui.components.ScriptText(
+                "Jejak pertamamu\nmenunggu.", fontSize = 32.sp, color = Jejak.colors.onMint, maxLines = 2,
+            )
             Spacer(Modifier.height(8.dp))
             Text("Setiap lari, jalan, dan gowes akan tersimpan di sini bersama peta rutenya.",
                 style = MaterialTheme.typography.bodyMedium, color = Jejak.colors.onMint.copy(alpha = 0.75f))

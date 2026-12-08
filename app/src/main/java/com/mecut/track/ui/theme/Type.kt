@@ -48,5 +48,8 @@ val JejakTypography = Typography(
 fun statStyle(size: Int, weight: FontWeight = FontWeight.SemiBold) =
     TextStyle(fontFamily = Poppins, fontWeight = weight, fontSize = size.sp, lineHeight = (size * 1.08).sp, letterSpacing = (-size * 0.02).sp)
 
-/** Raleway italic flourish for greetings — the one decorative moment per screen. */
-val GreetingStyle = TextStyle(fontFamily = Raleway, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic, fontSize = 15.sp, lineHeight = 20.sp)
+/** Kaushan Script: brush lettering for the brand voice (wordmark, greetings, activity titles). Never for numbers. */
+val KaushanScript = FontFamily(Font(R.font.kaushan_script, FontWeight.Normal))
+
+/** Caveat: handwritten margin notes ("tercepat!"), always small and secondary. */
+val Caveat = FontFamily(Font(R.font.caveat_bold, FontWeight.Bold))

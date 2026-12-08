@@ -1,5 +1,6 @@
 package com.mecut.track.ui.home
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +51,8 @@ import com.mecut.track.ui.components.WeekStrip
 import com.mecut.track.ui.components.WeeklyBars
 import com.mecut.track.ui.components.icon
 import com.mecut.track.ui.components.topoBackground
-import com.mecut.track.ui.theme.GreetingStyle
+import com.mecut.track.ui.components.ScriptText
+import com.mecut.track.ui.components.brandBrush
 import com.mecut.track.ui.theme.Jejak
 import com.mecut.track.ui.theme.statStyle
 
@@ -74,7 +76,7 @@ fun HomeDashboard(
         // Greeting
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("$greeting,", style = GreetingStyle, color = MaterialTheme.colorScheme.primary)
+                ScriptText("$greeting,", fontSize = 26.sp, brush = brandBrush())
                 Text(
                     if (name.isBlank()) "Siap bergerak hari ini?" else "Halo, $name!",
                     style = MaterialTheme.typography.headlineMedium,
