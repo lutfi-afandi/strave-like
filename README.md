@@ -15,6 +15,15 @@ stiker transparan untuk Instagram Story. Semua data tersimpan di HP (offline-fir
   Bagikan ke aplikasi apa pun, simpan ke galeri, atau langsung ke Instagram Story.
 - Ekspor GPX (bisa diimpor ke Strava, Garmin, Komoot).
 
+## Desain
+- Warna utama emerald `#059669`, tinta `#0E1A16` untuk tombol & pil statistik,
+  latar kertas `#F5F7F2`. Pendamping: amber (kalori, streak), biru kabut (waktu),
+  coral (tombol selesai).
+- Font: Poppins (UI & angka), Raleway (judul, sapaan miring). Dibundel di `res/font/`,
+  lisensi SIL OFL.
+- Motif garis kontur topografi (`ui/components/Topo.kt`) di kartu beranda dan latar share.
+- Komponen bersama ada di `ui/components/` (PillTabs, InkButton, StatPill, StatTile, dll).
+
 ## Referensi pembanding
 | Aplikasi | Yang ditiru |
 |---|---|

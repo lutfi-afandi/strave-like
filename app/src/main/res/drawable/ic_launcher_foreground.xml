@@ -12,6 +12,6 @@
         android:fillColor="#00000000" />
     <path android:fillColor="#FFFFFFFF"
         android:pathData="M36,70m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
-    <path android:fillColor="#FF111214" android:strokeColor="#FFFFFFFF" android:strokeWidth="3"
+    <path android:fillColor="#FF064E3B" android:strokeColor="#FFFFFFFF" android:strokeWidth="3"
         android:pathData="M70,54m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
 </vector>

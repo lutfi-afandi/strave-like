@@ -40,7 +40,7 @@ object RouteProjection {
 fun RouteShape(
     latLon: List<Pair<Double, Double>>,
     modifier: Modifier = Modifier,
-    color: Color = Color(0xFFFF5A1F),
+    color: Color = Color(0xFF059669),
     strokeWidth: Float = 6f,
 ) {
     val normalized = remember(latLon) { RouteProjection.normalize(latLon) }

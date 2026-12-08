@@ -48,6 +48,9 @@ fun RouteMap(
     modifier: Modifier = Modifier,
     follow: Boolean = false,
     interactive: Boolean = true,
+    /** Space (px) covered by overlays at the bottom, so the route is framed above them. */
+    bottomInsetPx: Int = 0,
+    topInsetPx: Int = 0,
 ) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
@@ -91,14 +94,14 @@ fun RouteMap(
                 s.addLayer(
                     LineLayer("route-casing", ROUTE_SOURCE).withProperties(
                         PropertyFactory.lineColor(AndroidColor.WHITE),
-                        PropertyFactory.lineWidth(8f),
+                        PropertyFactory.lineWidth(9f),
                         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                     )
                 )
                 s.addLayer(
                     LineLayer("route-line", ROUTE_SOURCE).withProperties(
-                        PropertyFactory.lineColor(AndroidColor.parseColor("#FF5A1F")),
+                        PropertyFactory.lineColor(AndroidColor.parseColor("#059669")),
                         PropertyFactory.lineWidth(5f),
                         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -107,7 +110,7 @@ fun RouteMap(
                 s.addLayer(
                     CircleLayer("route-head", HEAD_SOURCE).withProperties(
                         PropertyFactory.circleRadius(7f),
-                        PropertyFactory.circleColor(AndroidColor.parseColor("#FF5A1F")),
+                        PropertyFactory.circleColor(AndroidColor.parseColor("#0E1A16")),
                         PropertyFactory.circleStrokeColor(AndroidColor.WHITE),
                         PropertyFactory.circleStrokeWidth(3f),
                     )
@@ -117,9 +120,10 @@ fun RouteMap(
         }
     }
 
-    LaunchedEffect(style, points.size, follow) {
+    LaunchedEffect(style, points.size, follow, bottomInsetPx, topInsetPx) {
         val s = style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
+        if (follow) m.setPadding(0, topInsetPx, 0, bottomInsetPx)
         val lines = points.groupBy { it.segment }.values
             .filter { it.size >= 2 }
             .map { seg -> LineString.fromLngLats(seg.map { Point.fromLngLat(it.lon, it.lat) }) }
@@ -135,7 +139,8 @@ fun RouteMap(
             follow -> m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(last.lat, last.lon), 16.0), 600)
             points.size >= 2 -> {
                 val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
-                m.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 80))
+                // Explicit per-side padding: map-level padding is not applied to bounds fitting.
+                m.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 80, 80 + topInsetPx, 80, 80 + bottomInsetPx))
             }
             else -> m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(last.lat, last.lon), 16.0))
         }

@@ -28,6 +28,8 @@ fun AreaChart(
     maxLabel: String,
     modifier: Modifier = Modifier,
 ) {
+    // Leading/trailing zeros are start/stop artefacts, not real data.
+    val series = series.dropWhile { it.value <= 0.0 }.dropLastWhile { it.value <= 0.0 }
     Column(modifier) {
         Row(Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -49,7 +51,7 @@ fun AreaChart(
                 lineTo(size.width, size.height); lineTo(0f, size.height); close()
             }
             drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0f))))
-            drawPath(line, color, style = Stroke(width = 4f, cap = StrokeCap.Round))
+            drawPath(line, color, style = Stroke(width = 5f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         }
     }
 }

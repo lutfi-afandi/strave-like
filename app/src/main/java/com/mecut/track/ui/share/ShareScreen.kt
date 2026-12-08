@@ -6,8 +6,15 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,26 +28,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,30 +62,37 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.selectable
 import com.mecut.track.container
 import com.mecut.track.data.ActivityDetail
 import com.mecut.track.domain.Format
-import com.mecut.track.ui.theme.Brand
+import com.mecut.track.ui.components.InkButton
+import com.mecut.track.ui.components.PillTabs
+import com.mecut.track.ui.components.SquareIconButton
+import com.mecut.track.ui.theme.Jejak
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Background(val label: String) { PHOTO("Foto"), TRANSPARENT("Transparan"), SOLID("Polos") }
+enum class Background(val label: String, val icon: ImageVector) {
+    TRANSPARENT("Stiker", Icons.Rounded.GridOn),
+    SOLID("Kontur", Icons.Rounded.Landscape),
+    PHOTO("Galeri", Icons.Rounded.PhotoLibrary),
+}
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShareScreen(activityId: Long, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val detail by produceState<ActivityDetail?>(null, activityId) {
-        value = context.container.activities.detail(activityId)
-    }
+    val detail by produceState<ActivityDetail?>(null, activityId) { value = context.container.activities.detail(activityId) }
     var template by remember { mutableStateOf(ShareTemplate.MINIMAL) }
     var color by remember { mutableStateOf(OverlayColor.WHITE) }
-    var background by remember { mutableStateOf(Background.TRANSPARENT) }
+    var background by remember { mutableStateOf(Background.SOLID) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var rendered by remember { mutableStateOf<Bitmap?>(null) }
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
@@ -99,7 +112,7 @@ fun ShareScreen(activityId: Long, onBack: () -> Unit) {
         val c = content ?: return@LaunchedEffect
         rendered = withContext(Dispatchers.Default) {
             ShareRenderer.render(
-                c, template, color,
+                context, c, template, color,
                 photo = if (background == Background.PHOTO) photo else null,
                 transparent = background == Background.TRANSPARENT,
             )
@@ -111,84 +124,108 @@ fun ShareScreen(activityId: Long, onBack: () -> Unit) {
         withContext(Dispatchers.IO) { ShareActions.toCacheUri(context, bmp, png = transparent) }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Bagikan") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali") } },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).navigationBarsPadding()) {
-            // Preview, with a checkerboard so transparency is visible.
-            Box(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))) {
-                    if (transparent) Checkerboard(Modifier.fillMaxSize())
-                    val bmp = rendered
-                    if (bmp != null) Image(bmp.asImageBitmap(), "Pratinjau", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    else CircularProgressIndicator(Modifier.align(Alignment.Center))
-                }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SquareIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali", onBack)
+            Spacer(Modifier.size(16.dp))
+            Column {
+                Text("Bagikan", style = MaterialTheme.typography.headlineSmall)
+                Text(if (transparent) "PNG transparan · tempel sebagai stiker" else "Gambar 9:16 · siap untuk Story",
+                    style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
             }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChipRow("Gaya", ShareTemplate.entries, template, { it.label }) { template = it }
-                ChipRow("Warna", OverlayColor.entries, color, { it.label }) { color = it }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Latar", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp))
-                    FilterChip(selected = transparent, onClick = { background = Background.TRANSPARENT }, label = { Text("Transparan") })
-                    FilterChip(selected = background == Background.SOLID, onClick = { background = Background.SOLID }, label = { Text("Polos") })
-                    FilterChip(
-                        selected = background == Background.PHOTO,
-                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        leadingIcon = { Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp)) },
-                        label = { Text("Galeri") },
-                    )
-                    FilterChip(
-                        selected = false,
-                        onClick = { ShareActions.newCameraUri(context).also { cameraUri = it; camera.launch(it) } },
-                        leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp)) },
-                        label = { Text("Kamera") },
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (ShareActions.isInstagramInstalled(context)) {
-                        Button(
-                            onClick = { scope.launch { exportUri()?.let { ShareActions.shareToInstagramStory(context, it, asSticker = transparent) } } },
-                            modifier = Modifier.weight(1f).height(52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Brand),
-                        ) { Text("Story IG") }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.aspectRatio(9f / 16f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(24.dp))) {
+                if (transparent) Checkerboard(Modifier.fillMaxSize())
+                val bmp = rendered
+                if (bmp != null) Image(bmp.asImageBitmap(), "Pratinjau gambar", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                else CircularProgressIndicator(Modifier.align(Alignment.Center))
+            }
+        }
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillTabs(ShareTemplate.entries, template, { it.label }, { template = it }, Modifier.fillMaxWidth(),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Background.entries.forEach { b ->
+                    OptionChip(b.label, b.icon, b == background) {
+                        if (b == Background.PHOTO) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        else background = b
                     }
-                    Button(
-                        onClick = { scope.launch { exportUri()?.let { ShareActions.shareGeneric(context, it, if (transparent) "image/png" else "image/jpeg") } } },
-                        modifier = Modifier.weight(1f).height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Brand),
-                    ) { Icon(Icons.Rounded.Share, null); Spacer(Modifier.size(6.dp)); Text("Bagikan") }
-                    OutlinedButton(
-                        onClick = {
-                            val bmp = rendered ?: return@OutlinedButton
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { ShareActions.saveToGallery(context, bmp, png = transparent) }
-                                Toast.makeText(context, if (ok) "Tersimpan di Pictures/Jejak" else "Gagal menyimpan", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.height(52.dp),
-                    ) { Icon(Icons.Rounded.Download, "Simpan") }
+                }
+                OptionChip("Kamera", Icons.Rounded.PhotoCamera, false) {
+                    ShareActions.newCameraUri(context).also { cameraUri = it; camera.launch(it) }
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Warna", style = MaterialTheme.typography.labelLarge, color = Jejak.colors.muted, modifier = Modifier.width(56.dp))
+                OverlayColor.entries.forEach { c -> ColorDot(c, c == color) { color = c } }
+                Spacer(Modifier.weight(1f))
+                Text(color.label, style = MaterialTheme.typography.labelLarge)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                InkButton("Bagikan", {
+                    scope.launch { exportUri()?.let { ShareActions.shareGeneric(context, it, if (transparent) "image/png" else "image/jpeg") } }
+                }, Modifier.weight(1f), leading = Icons.Rounded.Share)
+                if (ShareActions.isInstagramInstalled(context)) {
+                    Button(
+                        onClick = { scope.launch { exportUri()?.let { ShareActions.shareToInstagramStory(context, it, asSticker = transparent) } } },
+                        modifier = Modifier.height(56.dp), shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    ) { Text("Story") }
+                }
+                Surface(
+                    onClick = {
+                        val bmp = rendered ?: return@Surface
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { ShareActions.saveToGallery(context, bmp, png = transparent) }
+                            Toast.makeText(context, if (ok) "Tersimpan di Pictures/Jejak" else "Gagal menyimpan", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp), color = Jejak.colors.mint, contentColor = Jejak.colors.onMint,
+                    modifier = Modifier.size(56.dp),
+                ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, "Simpan ke galeri") } }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun <T> ChipRow(label: String, items: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp))
-        items.forEach { FilterChip(selected = it == selected, onClick = { onSelect(it) }, label = { Text(name(it)) }) }
+private fun ColorDot(c: OverlayColor, selected: Boolean, onClick: () -> Unit) {
+    val fill = when (c) {
+        OverlayColor.WHITE -> Color.White
+        OverlayColor.EMERALD -> Color(0xFF059669)
+        OverlayColor.INK -> Color(0xFF0E1A16)
+    }
+    // Swatch with an outer ring when selected; the name is announced and shown beside the row.
+    Box(
+        Modifier.size(40.dp).clip(CircleShape)
+            .border(if (selected) 2.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = "Warna ${c.label}" }
+            .padding(5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(fill).border(1.dp, Jejak.colors.cardLine, CircleShape))
+        if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp),
+            tint = if (c == OverlayColor.WHITE) Color(0xFF0E1A16) else Color.White)
+    }
+}
+
+@Composable
+private fun OptionChip(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.height(44.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) Jejak.colors.ink else Jejak.colors.card,
+        contentColor = if (selected) Jejak.colors.onInk else MaterialTheme.colorScheme.onSurface,
+        border = if (selected) null else BorderStroke(1.dp, Jejak.colors.cardLine),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
@@ -196,11 +233,11 @@ private fun <T> ChipRow(label: String, items: List<T>, selected: T, name: (T) ->
 private fun Checkerboard(modifier: Modifier) {
     Canvas(modifier) {
         val cell = 24f
-        drawRect(Color(0xFF3A3B40))
+        drawRect(Color(0xFF2A3430))
         var y = 0f; var row = 0
         while (y < size.height) {
             var x = if (row % 2 == 0) 0f else cell
-            while (x < size.width) { drawRect(Color(0xFF2A2B2F), Offset(x, y), Size(cell, cell)); x += cell * 2 }
+            while (x < size.width) { drawRect(Color(0xFF1E2724), Offset(x, y), Size(cell, cell)); x += cell * 2 }
             y += cell; row++
         }
     }

@@ -97,3 +97,35 @@ class DomainTest {
         assertNull(s.onLocation(TrackPoint(2000, -6.2, 106.8, null, null, 5f, 0), 2000))
     }
 }
+
+class WeekCalcTest {
+    private val zone = java.util.TimeZone.getTimeZone("Asia/Jakarta")
+    private fun at(y: Int, m: Int, d: Int, h: Int = 7) = java.util.Calendar.getInstance(zone).apply {
+        clear(); set(y, m - 1, d, h, 0)
+    }.timeInMillis
+
+    @Test fun weekStartsMondayAndCountsStreak() {
+        val now = at(2026, 12, 10, 20) // Thursday evening
+        val items = listOf(
+            com.mecut.track.domain.ActivityBrief(at(2026, 12, 7), 5000.0, 1_800_000, 300),  // Mon
+            com.mecut.track.domain.ActivityBrief(at(2026, 12, 9), 3000.0, 1_000_000, 200),  // Wed
+            com.mecut.track.domain.ActivityBrief(at(2026, 12, 10), 2000.0, 700_000, 100),   // Thu
+            com.mecut.track.domain.ActivityBrief(at(2026, 12, 6), 9000.0, 3_000_000, 500),  // previous Sunday
+        )
+        val w = com.mecut.track.domain.WeekCalc.summarize(items, now, zone)
+        assertEquals(listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"), w.days.map { it.label })
+        assertEquals(7, w.days[0].dayOfMonth)
+        assertTrue(w.days[3].isToday)
+        assertTrue(w.days[4].isFuture)
+        assertEquals(10_000.0, w.distanceM, 0.1)
+        assertEquals(3, w.count)
+        assertEquals(2, w.streakDays) // Wed + Thu
+    }
+
+    @Test fun streakSurvivesUntilEndOfToday() {
+        val now = at(2026, 12, 10, 9)
+        val items = listOf(com.mecut.track.domain.ActivityBrief(at(2026, 12, 9), 1000.0, 1, 1),
+            com.mecut.track.domain.ActivityBrief(at(2026, 12, 8), 1000.0, 1, 1))
+        assertEquals(2, com.mecut.track.domain.WeekCalc.summarize(items, now, zone).streakDays)
+    }
+}

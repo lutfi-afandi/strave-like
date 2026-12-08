@@ -1,5 +1,6 @@
 package com.mecut.track.ui.history
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,112 +11,127 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mecut.track.container
 import com.mecut.track.data.ActivityEntity
-import com.mecut.track.data.ActivityRepository
+import com.mecut.track.domain.ActivityBrief
 import com.mecut.track.domain.ActivityType
 import com.mecut.track.domain.Format
-import com.mecut.track.ui.components.RouteShape
-import com.mecut.track.ui.components.Stat
-import com.mecut.track.ui.record.icon
-import com.mecut.track.ui.theme.Brand
-import java.util.Calendar
+import com.mecut.track.domain.WeekCalc
+import com.mecut.track.ui.components.ActivityRow
+import com.mecut.track.ui.components.InkButton
+import com.mecut.track.ui.components.JCard
+import com.mecut.track.ui.components.PillTabs
+import com.mecut.track.ui.components.StatusBarScrim
+import com.mecut.track.ui.components.WeeklyBars
+import com.mecut.track.ui.components.topoBackground
+import com.mecut.track.ui.theme.Jejak
+import com.mecut.track.ui.theme.statStyle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class Filter(val label: String, val type: ActivityType?) {
+    ALL("Semua", null), RUN("Lari", ActivityType.RUN), WALK("Jalan", ActivityType.WALK), RIDE("Sepeda", ActivityType.RIDE)
+}
 
 @Composable
-fun HistoryScreen(onOpen: (Long) -> Unit) {
+fun HistoryScreen(onOpen: (Long) -> Unit, onStartNew: () -> Unit) {
     val repo = LocalContext.current.container.activities
-    val items by repo.observeHistory().collectAsStateWithLifecycle(emptyList())
+    val all by repo.observeHistory().collectAsStateWithLifecycle(emptyList())
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    val items = remember(all, filter) { val t = filter.type; all.filter { t == null || it.type == t.name } }
+    val week = remember(all) {
+        WeekCalc.summarize(all.map { ActivityBrief(it.startTime, it.distanceM, it.movingTimeMs, it.calories) }, System.currentTimeMillis())
+    }
+    val months = remember(items) { groupByMonth(items) }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(16.dp),
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Riwayat", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(vertical = 8.dp))
-        }
-        item { WeekSummary(items) }
-        if (items.isEmpty()) item {
-            Text(
-                "Belum ada aktivitas. Rekam lari, jalan, atau sepeda pertamamu dari tab Rekam.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 32.dp),
-            )
-        }
-        items(items, key = { it.id }) { ActivityCard(it, onClick = { onOpen(it.id) }) }
-    }
-}
-
-@Composable
-private fun WeekSummary(items: List<ActivityEntity>) {
-    val weekStart = remember {
-        Calendar.getInstance().apply {
-            firstDayOfWeek = Calendar.MONDAY
-            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
-    val week = items.filter { it.startTime >= weekStart }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Brand),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Text("Minggu ini", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
-            Text("${Format.distanceKm(week.sumOf { it.distanceM })} km",
-                style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimary)
-            Text("${week.size} aktivitas · ${Format.duration(week.sumOf { it.movingTimeMs })}",
-                color = MaterialTheme.colorScheme.onPrimary)
-        }
-    }
-}
-
-@Composable
-private fun ActivityCard(a: ActivityEntity, onClick: () -> Unit) {
-    val type = ActivityType.from(a.type)
-    val route = remember(a.preview) { ActivityRepository.decodePreview(a.preview) }
-    val (speed, unit) = Format.speedValue(type, a.avgSpeedMps)
-    Card(onClick = onClick, shape = RoundedCornerShape(20.dp)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center,
-            ) { RouteShape(route, Modifier.fillMaxSize(), strokeWidth = 5f) }
-            Spacer(Modifier.size(16.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(type.icon(), null, Modifier.size(16.dp), tint = Brand)
-                    Spacer(Modifier.size(6.dp))
-                    Text(Format.shortDate(a.startTime), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(a.title, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Stat("km", Format.distanceKm(a.distanceM), valueSize = MaterialTheme.typography.titleMedium.fontSize)
-                    Stat(unit, speed, valueSize = MaterialTheme.typography.titleMedium.fontSize)
-                    Stat("waktu", Format.duration(a.movingTimeMs), valueSize = MaterialTheme.typography.titleMedium.fontSize)
-                }
+            Column {
+                Text("Riwayat", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+                Text("${all.size} aktivitas · ${Format.distanceKm(all.sumOf { it.distanceM })} km total",
+                    style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
             }
         }
+        if (all.isEmpty()) {
+            item { EmptyHistory(onStartNew) }
+            return@LazyColumn
+        }
+        item {
+            JCard(Modifier.fillMaxWidth()) {
+                Text("Minggu ini", style = MaterialTheme.typography.labelLarge, color = Jejak.colors.muted)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+                    Text(Format.distanceKm(week.distanceM), style = statStyle(36))
+                    Text(" km · ${week.count} aktivitas", style = MaterialTheme.typography.bodySmall,
+                        color = Jejak.colors.muted, modifier = Modifier.padding(bottom = 7.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+                WeeklyBars(week.days)
+            }
+        }
+        item {
+            PillTabs(Filter.entries, filter, { it.label }, { filter = it }, Modifier.fillMaxWidth(),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant)
+        }
+        if (items.isEmpty()) item {
+            Text("Belum ada aktivitas ${filter.label.lowercase()}.", style = MaterialTheme.typography.bodyMedium,
+                color = Jejak.colors.muted, modifier = Modifier.padding(vertical = 24.dp))
+        }
+        months.forEach { (month, list) ->
+            item(key = "m-$month") {
+                Text(month, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+            }
+            items(list, key = { it.id }) { ActivityRow(it, onClick = { onOpen(it.id) }) }
+        }
     }
+    StatusBarScrim(MaterialTheme.colorScheme.background)
+    }
+}
+
+@Composable
+private fun EmptyHistory(onStart: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(28.dp)).background(Jejak.colors.mint)
+            .topoBackground(Jejak.colors.topo.copy(alpha = 0.14f), seed = 23, hills = 2, rings = 7),
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            Text("Jejak pertamamu\nmenunggu.", style = MaterialTheme.typography.headlineMedium, color = Jejak.colors.onMint)
+            Spacer(Modifier.height(8.dp))
+            Text("Setiap lari, jalan, dan gowes akan tersimpan di sini bersama peta rutenya.",
+                style = MaterialTheme.typography.bodyMedium, color = Jejak.colors.onMint.copy(alpha = 0.75f))
+            Spacer(Modifier.height(20.dp))
+            InkButton("Mulai merekam", onStart, leading = Icons.Rounded.PlayArrow)
+        }
+    }
+}
+
+private fun groupByMonth(items: List<ActivityEntity>): List<Pair<String, List<ActivityEntity>>> {
+    val fmt = SimpleDateFormat("MMMM yyyy", Locale.forLanguageTag("id-ID"))
+    return items.groupBy { fmt.format(Date(it.startTime)).replaceFirstChar { c -> c.uppercase() } }.toList()
 }

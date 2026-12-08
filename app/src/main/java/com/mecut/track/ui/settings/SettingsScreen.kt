@@ -1,5 +1,6 @@
 package com.mecut.track.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,26 +9,44 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mecut.track.BuildConfig
 import com.mecut.track.container
 import com.mecut.track.data.Settings
+import com.mecut.track.ui.components.JCard
+import com.mecut.track.ui.theme.Jejak
+import com.mecut.track.ui.theme.statStyle
 import kotlinx.coroutines.launch
 
 @Composable
@@ -35,41 +54,81 @@ fun SettingsScreen() {
     val repo = LocalContext.current.container.settings
     val settings by repo.settings.collectAsStateWithLifecycle(Settings())
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     var weight by remember { mutableFloatStateOf(settings.weightKg.toFloat()) }
+    var name by remember { mutableStateOf(settings.name) }
     LaunchedEffect(settings.weightKg) { weight = settings.weightKg.toFloat() }
+    LaunchedEffect(settings.name) { name = settings.name }
+    val saveName = { scope.launch { repo.setName(name) } }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
-        Text("Pengaturan", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(vertical = 8.dp))
-        Spacer(Modifier.height(8.dp))
-        Text("Berat badan: ${weight.toInt()} kg", style = MaterialTheme.typography.titleMedium)
-        Text("Dipakai untuk memperkirakan kalori", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(
-            value = weight, onValueChange = { weight = it }, valueRange = 35f..130f,
-            onValueChangeFinished = { scope.launch { repo.setWeight(weight.toInt().toDouble()) } },
-        )
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        ToggleRow("Jeda otomatis", "Berhenti menghitung waktu saat kamu berhenti bergerak", settings.autoPause) {
-            scope.launch { repo.setAutoPause(it) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
+            .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Pengaturan", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+
+        Group("Profil")
+        JCard(Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = name, onValueChange = { name = it.take(24) },
+                label = { Text("Nama panggilan") }, singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { saveName(); focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveName() },
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("Berat badan", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("${weight.toInt()}", style = statStyle(22))
+                Text(" kg", style = MaterialTheme.typography.labelMedium, color = Jejak.colors.muted, modifier = Modifier.padding(bottom = 3.dp))
+            }
+            Text("Dipakai untuk memperkirakan kalori", style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
+            Slider(
+                value = weight, onValueChange = { weight = it }, valueRange = 35f..130f,
+                onValueChangeFinished = { scope.launch { repo.setWeight(weight.toInt().toDouble()) } },
+            )
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        ToggleRow("Layar tetap menyala", "Selama merekam (lebih boros baterai)", settings.keepScreenOn) {
-            scope.launch { repo.setKeepScreenOn(it) }
+
+        Group("Perekaman")
+        JCard(Modifier.fillMaxWidth()) {
+            ToggleRow("Jeda otomatis", "Waktu berhenti dihitung saat kamu diam", settings.autoPause) {
+                scope.launch { repo.setAutoPause(it) }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Jejak.colors.cardLine)
+            ToggleRow("Layar tetap menyala", "Selama merekam, lebih boros baterai", settings.keepScreenOn) {
+                scope.launch { repo.setKeepScreenOn(it) }
+            }
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Spacer(Modifier.height(16.dp))
-        Text("Jejak ${BuildConfig.VERSION_NAME} · Peta © OpenFreeMap, OpenStreetMap",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Group("Tentang")
+        JCard(Modifier.fillMaxWidth()) {
+            Text("Jejak ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+            Text("Peta © OpenFreeMap, data © kontributor OpenStreetMap. Font Poppins & Raleway (SIL Open Font License).",
+                style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
+        }
+    }
+    com.mecut.track.ui.components.StatusBarScrim(MaterialTheme.colorScheme.background)
     }
 }
 
 @Composable
+private fun Group(title: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+}
+
+@Composable
 private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Whole row toggles, so the label is part of the touch target and read with the switch.
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

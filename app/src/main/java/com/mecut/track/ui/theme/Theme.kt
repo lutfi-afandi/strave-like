@@ -1,72 +1,76 @@
 package com.mecut.track.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-
-val Brand = Color(0xFFFF5A1F)
-val BrandDeep = Color(0xFFE63E0A)
-val RouteColor = Color(0xFFFF5A1F)
+import androidx.compose.ui.unit.dp
 
 private val Light = lightColorScheme(
-    primary = Brand, onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDBCF), onPrimaryContainer = Color(0xFF3A0B00),
-    secondary = Color(0xFF2B2D31), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFE3D8), onSecondaryContainer = Color(0xFF3A0B00),
-    background = Color(0xFFF7F7F8), surface = Color.White,
-    surfaceContainer = Color(0xFFF7F3F1), surfaceContainerLow = Color(0xFFFBF8F7),
-    surfaceContainerHigh = Color(0xFFF1ECEA), surfaceContainerHighest = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFEFEFF1), onSurfaceVariant = Color(0xFF5C5F66),
+    primary = Palette.Emerald600, onPrimary = Color.White,
+    primaryContainer = Palette.Emerald100, onPrimaryContainer = Palette.Emerald900,
+    secondary = Palette.Ink, onSecondary = Color.White,
+    secondaryContainer = Palette.Emerald100, onSecondaryContainer = Palette.Emerald900,
+    tertiary = Palette.MistDeep, onTertiary = Color.White,
+    tertiaryContainer = Palette.Mist, onTertiaryContainer = Color(0xFF0B3446),
+    background = Palette.Paper, onBackground = Palette.Ink,
+    surface = Palette.Paper, onSurface = Palette.Ink,
+    surfaceVariant = Color(0xFFEAEFE9), onSurfaceVariant = Palette.Stone,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFAFBF8),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White,
+    outline = Color(0xFFC9D2CB), outlineVariant = Palette.Line,
+    error = Palette.Coral,
 )
 
 private val Dark = darkColorScheme(
-    primary = Brand, onPrimary = Color.White,
-    primaryContainer = Color(0xFF5C1A00), onPrimaryContainer = Color(0xFFFFDBCF),
-    secondary = Color(0xFFE3E3E6), onSecondary = Color(0xFF111214),
-    secondaryContainer = Color(0xFF4A1E0E), onSecondaryContainer = Color(0xFFFFDBCF),
-    background = Color(0xFF111214), surface = Color(0xFF1A1B1E),
-    surfaceContainer = Color(0xFF1E1F23), surfaceContainerLow = Color(0xFF18191C),
-    surfaceContainerHigh = Color(0xFF242529), surfaceContainerHighest = Color(0xFF2A2B30),
-    surfaceVariant = Color(0xFF26272B), onSurfaceVariant = Color(0xFFB4B6BC),
+    primary = Palette.Emerald400, onPrimary = Palette.Emerald950,
+    primaryContainer = Color(0xFF123829), onPrimaryContainer = Palette.Emerald100,
+    secondary = Color(0xFFE6F2EC), onSecondary = Palette.Ink,
+    secondaryContainer = Color(0xFF123829), onSecondaryContainer = Palette.Emerald100,
+    tertiary = Color(0xFF8CCBE3), onTertiary = Color(0xFF0B3446),
+    tertiaryContainer = Color(0xFF13303B), onTertiaryContainer = Palette.Mist,
+    background = Color(0xFF0B1310), onBackground = Color(0xFFE6F2EC),
+    surface = Color(0xFF0B1310), onSurface = Color(0xFFE6F2EC),
+    surfaceVariant = Color(0xFF1A2721), onSurfaceVariant = Color(0xFF93A59D),
+    surfaceContainerLowest = Color(0xFF080F0C), surfaceContainerLow = Color(0xFF101A16),
+    surfaceContainer = Color(0xFF15211C), surfaceContainerHigh = Color(0xFF1A2721), surfaceContainerHighest = Color(0xFF203029),
+    outline = Color(0xFF3A4C44), outlineVariant = Color(0xFF223229),
+    error = Palette.Coral,
 )
 
-/** Big tabular numbers for live stats, like a sports watch. */
-val StatNumber = TextStyle(
-    fontFamily = FontFamily.SansSerif,
-    fontWeight = FontWeight.Black,
-    fontSize = 64.sp,
-    letterSpacing = (-1.5).sp,
-    fontFeatureSettings = "tnum",
+/** Corner radii hierarchy: chips 12, cards 24, sheets 32. */
+val JejakShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 @Composable
-fun JejakTheme(dynamicColor: Boolean = false, content: @Composable () -> Unit) {
+fun JejakTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val scheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= 31 -> {
-            val ctx = LocalContext.current
-            if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        }
-        dark -> Dark
-        else -> Light
+    CompositionLocalProvider(LocalJejakColors provides if (dark) DarkJejakColors else LightJejakColors) {
+        MaterialTheme(
+            colorScheme = if (dark) Dark else Light,
+            typography = JejakTypography,
+            shapes = JejakShapes,
+            content = content,
+        )
     }
-    val base = Typography()
-    val typography = base.copy(
-        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Black),
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold),
-    )
-    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }
+
+/** Shorthand: `Jejak.colors.ink` */
+object Jejak {
+    val colors: JejakColors
+        @Composable @ReadOnlyComposable get() = LocalJejakColors.current
+}
+
+// Kept for existing call sites.
+val Brand = Palette.Emerald600

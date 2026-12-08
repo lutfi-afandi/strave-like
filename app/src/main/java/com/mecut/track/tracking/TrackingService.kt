@@ -165,6 +165,7 @@ class TrackingService : LifecycleService() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setColor(0xFF059669.toInt())
             .addAction(0, if (paused) "Lanjut" else "Jeda", toggle)
             .build()
     }
