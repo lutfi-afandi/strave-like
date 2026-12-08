@@ -81,6 +81,18 @@ powershell -File tools\simulate_route.ps1            # ~1,1 km keliling Monas, ~
 powershell -File tools\simulate_route.ps1 -Laps 3 -SpeedMps 3
 ```
 
+## Build rilis
+```powershell
+.\gradlew assembleRelease   # hasil di appuild\outputspkelease```
+- `app-arm64-v8a-release.apk` (~15 MB): untuk hampir semua HP Android sekarang.
+- `app-armeabi-v7a-release.apk`: HP lama 32-bit. `app-x86_64-release.apk`: emulator.
+- `app-universal-release.apk` (~50 MB): jalan di semua perangkat, kalau ragu.
+
+Ditandatangani dengan `keystore/jejak-release.jks`; sandinya ada di `keystore.properties`.
+Keduanya tidak masuk git. **Simpan cadangannya** (mis. di password manager / drive pribadi):
+tanpa kunci yang sama, update tidak bisa dipasang di atas versi lama dan pengguna harus
+uninstall dulu (datanya hilang). Untuk update, naikkan `versionCode` di `app/build.gradle.kts`.
+
 ## Instagram Story langsung
 Tombol "Story IG" memakai intent resmi Instagram yang mensyaratkan Facebook App ID.
 Isi `FB_APP_ID` di `app/build.gradle.kts` setelah membuat app di developers.facebook.com.

@@ -5,3 +5,7 @@ local.properties
 *.iml
 .kotlin/
 captures/
+
+# Release signing secrets
+keystore/
+keystore.properties
