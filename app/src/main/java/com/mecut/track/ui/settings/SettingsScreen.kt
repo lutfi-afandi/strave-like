@@ -1,5 +1,7 @@
 package com.mecut.track.ui.settings
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,7 +62,19 @@ fun SettingsScreen() {
     var name by remember { mutableStateOf(settings.name) }
     LaunchedEffect(settings.weightKg) { weight = settings.weightKg.toFloat() }
     LaunchedEffect(settings.name) { name = settings.name }
-    val saveName = { scope.launch { repo.setName(name) } }
+    // Save only real edits. onFocusChanged also fires when the field first appears (unfocused), and
+    // at that moment `name` may still be the empty default because DataStore hasn't loaded yet;
+    // saving then used to wipe the stored name. appScope so a save survives leaving the screen.
+    val appScope = LocalContext.current.container.appScope
+    var hadFocus by remember { mutableStateOf(false) }
+    val saveName = { if (name.trim() != settings.name) appScope.launch { repo.setName(name) } }
+    val latestName by rememberUpdatedState(name)
+    val savedName by rememberUpdatedState(settings.name)
+    val edited by rememberUpdatedState(hadFocus)
+    DisposableEffect(Unit) {
+        // Typed a name and switched tab without pressing Done: keep it.
+        onDispose { if (edited && latestName.trim() != savedName) appScope.launch { repo.setName(latestName) } }
+    }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(
@@ -78,7 +92,10 @@ fun SettingsScreen() {
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { saveName(); focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) saveName() },
+                modifier = Modifier.fillMaxWidth().onFocusChanged {
+                    if (hadFocus && !it.isFocused) saveName()
+                    if (it.isFocused) hadFocus = true
+                },
             )
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.Bottom) {

@@ -56,7 +56,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,7 +94,8 @@ private const val STEPS = 3
 fun OnboardingScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     val repo = context.container.settings
-    val scope = rememberCoroutineScope()
+    // App-wide scope: these writes must finish even though this screen is torn down on completion.
+    val appScope = context.container.appScope
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
     var weight by rememberSaveable { mutableFloatStateOf(65f) }
@@ -129,7 +129,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     name = name, onName = { name = it.take(24) },
                     weight = weight, onWeight = { weight = it },
                     onNext = {
-                        scope.launch {
+                        appScope.launch {
                             if (name.isNotBlank()) repo.setName(name)
                             repo.setWeight(weight.toInt().toDouble())
                         }

@@ -1,5 +1,9 @@
 package com.mecut.track.ui.detail
 
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.mecut.track.ui.components.brandBrush
 import com.mecut.track.ui.components.HandNote
 import com.mecut.track.ui.components.ScriptText
@@ -86,19 +90,22 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit) {
+fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit, fresh: Boolean = false) {
     val context = LocalContext.current
     val repo = context.container.activities
     val scope = rememberCoroutineScope()
     val detail by produceState<ActivityDetail?>(null, activityId) { value = repo.detail(activityId) }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Straight after finishing a recording, ask for a title (like Strava's save screen). Saveable so
+    // it doesn't pop up again on rotation once dismissed.
+    var editingTitle by rememberSaveable { mutableStateOf(fresh) }
 
-    fun exportGpx(d: ActivityDetail) = scope.launch {
+    fun exportGpx(d: ActivityDetail, title: String) = scope.launch {
         val uri = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
             val file = File(dir, "jejak_${d.activity.id}.gpx")
-            file.writer().use { GpxWriter.write(it, d.activity.title, d.type.name.lowercase(), d.points) }
+            file.writer().use { GpxWriter.write(it, title, d.type.name.lowercase(), d.points) }
             FileProvider.getUriForFile(context, ShareActions.authority(context), file)
         }
         ShareActions.shareGeneric(context, uri, "application/gpx+xml", "Ekspor GPX")
@@ -109,6 +116,7 @@ fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit) 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
+    var title by remember(d.activity.id) { mutableStateOf(d.activity.title) }
     val s = d.stats
     val (avg, unit) = Format.speedValue(d.type, s.avgSpeedMps)
     val (best, _) = Format.speedValue(d.type, s.maxSpeedMps)
@@ -135,11 +143,17 @@ fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit) 
                     StatItem(if (d.type.usesPace) "Pace" else "Kecepatan", avg, unit),
                 ))
                 Spacer(Modifier.height(20.dp))
-                ScriptText(
-                    d.activity.title, fontSize = 38.sp, brush = brandBrush(),
-                    shadow = Shadow(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), Offset(0f, 6f), 12f),
-                    modifier = Modifier.semantics { heading() },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ScriptText(
+                        title, fontSize = 38.sp, brush = brandBrush(), maxLines = 2,
+                        shadow = Shadow(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), Offset(0f, 6f), 12f),
+                        modifier = Modifier.weight(1f, fill = false).clickable(onClickLabel = "Ubah judul") { editingTitle = true }
+                            .semantics { heading() },
+                    )
+                    IconButton({ editingTitle = true }) {
+                        Icon(Icons.Rounded.Edit, "Ubah judul", tint = Jejak.colors.muted, modifier = Modifier.size(20.dp))
+                    }
+                }
                 Text(Format.date(d.activity.startTime), style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted)
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,8 +199,10 @@ fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit) 
             Box {
                 SquareIconButton(Icons.Rounded.MoreHoriz, "Lainnya", { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Ubah judul") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                        onClick = { menu = false; editingTitle = true })
                     DropdownMenuItem(text = { Text("Ekspor GPX") }, leadingIcon = { Icon(Icons.Rounded.FileDownload, null) },
-                        onClick = { menu = false; exportGpx(d) })
+                        onClick = { menu = false; exportGpx(d, title) })
                     DropdownMenuItem(text = { Text("Hapus") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         onClick = { menu = false; confirmDelete = true })
                 }
@@ -200,6 +216,19 @@ fun DetailScreen(activityId: Long, onBack: () -> Unit, onShare: (Long) -> Unit) 
             InkButton("Bagikan Hasil", { onShare(activityId) }, leading = Icons.Rounded.Share)
         }
     }
+
+    if (editingTitle) TitleSheet(
+        current = title,
+        defaultTitle = Format.defaultTitle(d.type, d.activity.startTime),
+        type = d.type,
+        prompt = if (fresh && title == d.activity.title) "Beri judul, yuk" else "Ubah judul",
+        onSave = { t ->
+            title = t
+            editingTitle = false
+            context.container.appScope.launch { repo.rename(activityId, t) }
+        },
+        onDismiss = { editingTitle = false },
+    )
 
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },

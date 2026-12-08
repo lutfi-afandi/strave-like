@@ -8,7 +8,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +38,8 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,9 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -94,7 +93,9 @@ fun ShareScreen(activityId: Long, onBack: () -> Unit) {
     var color by remember { mutableStateOf(OverlayColor.WHITE) }
     var background by remember { mutableStateOf(Background.SOLID) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
-    var rendered by remember { mutableStateOf<Bitmap?>(null) }
+    var bg by remember { mutableStateOf<Bitmap?>(null) }
+    var sticker by remember { mutableStateOf<ShareRenderer.Sticker?>(null) }
+    var transform by remember { mutableStateOf<ShareRenderer.StickerTransform?>(null) }
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
 
     fun usePhoto(uri: Uri?) {
@@ -108,19 +109,37 @@ fun ShareScreen(activityId: Long, onBack: () -> Unit) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) usePhoto(cameraUri) }
 
     val content = remember(detail) { detail?.toShareContent() }
-    LaunchedEffect(content, template, color, background, photo) {
-        val c = content ?: return@LaunchedEffect
-        rendered = withContext(Dispatchers.Default) {
-            ShareRenderer.render(
-                context, c, template, color,
+    // A new template has a different layout, so its sticker starts from its own home position.
+    // Declared before the sticker effect so the reset lands first.
+    LaunchedEffect(template) { transform = null }
+    LaunchedEffect(background, photo, color) {
+        bg = withContext(Dispatchers.Default) {
+            ShareRenderer.renderBackground(
+                color,
                 photo = if (background == Background.PHOTO) photo else null,
                 transparent = background == Background.TRANSPARENT,
             )
         }
     }
+    LaunchedEffect(content, template, color, background, photo) {
+        val c = content ?: return@LaunchedEffect
+        // Over a photo or as a loose sticker the text needs a soft shadow to stay readable.
+        val shadow = (background == Background.PHOTO && photo != null) || background == Background.TRANSPARENT
+        val s = withContext(Dispatchers.Default) { ShareRenderer.renderSticker(context, c, template, color, shadow) }
+        sticker = s
+        if (transform == null) transform = ShareRenderer.StickerTransform.home(s)
+    }
     val transparent = background == Background.TRANSPARENT
+    val moved = sticker?.let { s -> transform?.let { it != ShareRenderer.StickerTransform.home(s) } } == true
 
-    suspend fun exportUri(): Uri? = rendered?.let { bmp ->
+    /** Flattens background + positioned sticker at full 1080×1920, exactly as previewed. */
+    suspend fun finalBitmap(): Bitmap? {
+        val s = sticker ?: return null
+        val t = transform ?: return null
+        val b = bg
+        return withContext(Dispatchers.Default) { ShareRenderer.compose(b, s, t) }
+    }
+    suspend fun exportUri(): Uri? = finalBitmap()?.let { bmp ->
         withContext(Dispatchers.IO) { ShareActions.toCacheUri(context, bmp, png = transparent) }
     }
 
@@ -137,11 +156,23 @@ fun ShareScreen(activityId: Long, onBack: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.aspectRatio(9f / 16f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(24.dp))) {
                 if (transparent) Checkerboard(Modifier.fillMaxSize())
-                val bmp = rendered
-                if (bmp != null) Image(bmp.asImageBitmap(), "Pratinjau gambar", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                else CircularProgressIndicator(Modifier.align(Alignment.Center))
+                StickerCanvas(bg, sticker, transform, { transform = it }, Modifier.fillMaxSize())
+                if (sticker == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                if (moved) {
+                    Surface(
+                        onClick = { sticker?.let { transform = ShareRenderer.StickerTransform.home(it) } },
+                        shape = CircleShape, color = Color.Black.copy(alpha = 0.45f), contentColor = Color.White,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(40.dp),
+                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.RestartAlt, "Atur ulang posisi stiker", Modifier.size(20.dp)) } }
+                }
             }
         }
+        Text(
+            "Geser stiker · cubit untuk ubah ukuran · putar dengan dua jari · ketuk 2x untuk reset",
+            style = MaterialTheme.typography.bodySmall, color = Jejak.colors.muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp),
+        )
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PillTabs(ShareTemplate.entries, template, { it.label }, { template = it }, Modifier.fillMaxWidth(),
                 trackColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -175,8 +206,8 @@ fun ShareScreen(activityId: Long, onBack: () -> Unit) {
                 }
                 Surface(
                     onClick = {
-                        val bmp = rendered ?: return@Surface
                         scope.launch {
+                            val bmp = finalBitmap() ?: return@launch
                             val ok = withContext(Dispatchers.IO) { ShareActions.saveToGallery(context, bmp, png = transparent) }
                             Toast.makeText(context, if (ok) "Tersimpan di Pictures/Jejak" else "Gagal menyimpan", Toast.LENGTH_SHORT).show()
                         }

@@ -21,8 +21,8 @@ android {
         applicationId = "com.mecut.track"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // Optional: Facebook App ID, required by Instagram for the "share to Story" sticker intent.
         buildConfigField("String", "FB_APP_ID", "\"\"")
     }

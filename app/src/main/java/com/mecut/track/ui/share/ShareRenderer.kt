@@ -40,7 +40,8 @@ data class ShareContent(
 
 /**
  * Draws share images with android.graphics so the output is pixel-exact 1080x1920
- * (Instagram Story size) on every phone. Uses the app's Poppins/Raleway fonts.
+ * (Instagram Story size) on every phone. The overlay is rendered separately as a movable
+ * [Sticker] and composed over the background at export time.
  */
 object ShareRenderer {
     const val WIDTH = 1080
@@ -62,30 +63,77 @@ object ShareRenderer {
         script = ResourcesCompat.getFont(context, R.font.kaushan_script) ?: Typeface.DEFAULT_BOLD,
     ).also { faces = it }
 
-    fun render(
-        context: Context,
-        content: ShareContent,
-        template: ShareTemplate,
-        color: OverlayColor,
-        photo: Bitmap?,
-        transparent: Boolean,
-    ): Bitmap {
-        val f = faces(context)
+    /** The overlay (stats, route, wordmark) cropped to its visible pixels; [home] is where the
+     *  template places it on the 1080×1920 canvas. Users move/scale/rotate it like a story sticker. */
+    class Sticker(val bitmap: Bitmap, val home: RectF)
+
+    /** Sticker placement on the 1080×1920 canvas: centre point, scale, rotation in degrees. */
+    data class StickerTransform(val cx: Float, val cy: Float, val scale: Float = 1f, val rotation: Float = 0f) {
+        companion object {
+            fun home(s: Sticker) = StickerTransform(s.home.centerX(), s.home.centerY())
+        }
+    }
+
+    /** Photo or brand background; null for the transparent "Stiker" mode. */
+    fun renderBackground(color: OverlayColor, photo: Bitmap?, transparent: Boolean): Bitmap? {
+        if (transparent) return null
         val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val onPhoto = photo != null && !transparent
-        when {
-            transparent -> Unit
-            photo != null -> drawPhoto(c, photo)
-            else -> drawBrandBackground(c, color)
-        }
-        val shadow = onPhoto || transparent
+        if (photo != null) drawPhoto(c, photo) else drawBrandBackground(c, color)
+        return bmp
+    }
+
+    /** Draws [template] on a transparent canvas and crops it to the drawn pixels. */
+    fun renderSticker(context: Context, content: ShareContent, template: ShareTemplate, color: OverlayColor, shadow: Boolean): Sticker {
+        val f = faces(context)
+        val full = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val c = Canvas(full)
         when (template) {
             ShareTemplate.MINIMAL -> minimal(c, f, content, color, shadow)
             ShareTemplate.BOLD -> bold(c, f, content, color, shadow)
             ShareTemplate.CARD -> card(c, f, content, color)
         }
-        return bmp
+        val bounds = opaqueBounds(full)
+        val cropped = Bitmap.createBitmap(full, bounds.left, bounds.top, bounds.width(), bounds.height())
+        if (cropped !== full) full.recycle()
+        return Sticker(cropped, RectF(bounds))
+    }
+
+    /** Final image exactly as previewed: background, then the sticker at [t]. */
+    fun compose(background: Bitmap?, sticker: Sticker, t: StickerTransform): Bitmap {
+        val out = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        background?.let { c.drawBitmap(it, 0f, 0f, null) }
+        c.save()
+        c.translate(t.cx, t.cy)
+        c.rotate(t.rotation)
+        c.scale(t.scale, t.scale)
+        c.drawBitmap(sticker.bitmap, -sticker.bitmap.width / 2f, -sticker.bitmap.height / 2f,
+            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        c.restore()
+        return out
+    }
+
+    /** Smallest rectangle holding every visibly drawn pixel (shadows included), with a little margin. */
+    private fun opaqueBounds(bmp: Bitmap): Rect {
+        val w = bmp.width; val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        var minX = w; var minY = h; var maxX = -1; var maxY = -1
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                if ((px[row + x] ushr 24) > 6) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    maxY = y
+                }
+            }
+        }
+        if (maxX < 0) return Rect(0, 0, w, h)
+        val m = 12
+        return Rect((minX - m).coerceAtLeast(0), (minY - m).coerceAtLeast(0), (maxX + m + 1).coerceAtMost(w), (maxY + m + 1).coerceAtMost(h))
     }
 
     // ---------- backgrounds ----------

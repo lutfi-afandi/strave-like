@@ -1,6 +1,19 @@
 package com.mecut.track.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
@@ -39,6 +52,28 @@ private val tabs = listOf(
     NavItem("settings", "Pengaturan", Icons.Rounded.Tune),
 )
 
+private val tabRoutes = tabs.map { it.route }.toSet()
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() =
+    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+
+// Material motion timings: the outgoing screen fades quickly, the incoming one takes the rest.
+private const val MOTION_MS = 300
+private const val OUT_MS = 90
+private val emphasized = FastOutSlowInEasing
+
+/** Fade through (tabs): siblings with no spatial relation, so no slide, just a soft zoom in. */
+private val fadeThroughIn = fadeIn(tween(MOTION_MS - OUT_MS, delayMillis = OUT_MS, easing = LinearOutSlowInEasing)) +
+    scaleIn(tween(MOTION_MS - OUT_MS, delayMillis = OUT_MS, easing = emphasized), initialScale = 0.92f)
+private val fadeThroughOut = fadeOut(tween(OUT_MS, easing = FastOutLinearInEasing))
+
+/** Shared axis X (drill-down): forward slides in from the right, back reverses it. */
+private fun sharedAxisIn(slidePx: Int, forward: Boolean) =
+    slideInHorizontally(tween(MOTION_MS, easing = emphasized)) { if (forward) slidePx else -slidePx } +
+        fadeIn(tween(MOTION_MS - OUT_MS, delayMillis = OUT_MS, easing = LinearOutSlowInEasing))
+private fun sharedAxisOut(slidePx: Int, forward: Boolean) =
+    slideOutHorizontally(tween(MOTION_MS, easing = emphasized)) { if (forward) -slidePx else slidePx } +
+        fadeOut(tween(OUT_MS, easing = FastOutLinearInEasing))
+
 private fun NavHostController.switchTab(route: String) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
@@ -62,11 +97,19 @@ fun JejakNavHost() {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { if (showBar) JejakBottomBar(tabs, route) { nav.switchTab(it.route) } },
     ) { padding ->
-        NavHost(nav, startDestination = "record", modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+        val slide = with(LocalDensity.current) { 30.dp.roundToPx() }
+        NavHost(
+            nav, startDestination = "record",
+            modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
+            enterTransition = { if (betweenTabs()) fadeThroughIn else sharedAxisIn(slide, forward = true) },
+            exitTransition = { if (betweenTabs()) fadeThroughOut else sharedAxisOut(slide, forward = true) },
+            popEnterTransition = { if (betweenTabs()) fadeThroughIn else sharedAxisIn(slide, forward = false) },
+            popExitTransition = { if (betweenTabs()) fadeThroughOut else sharedAxisOut(slide, forward = false) },
+        ) {
             composable("record") {
                 RecordScreen(
                     snackbar,
-                    onFinished = { id -> nav.navigate("detail/$id") },
+                    onFinished = { id -> nav.navigate("detail/$id?fresh=true") },
                     onOpenActivity = { id -> nav.navigate("detail/$id") },
                     onOpenHistory = { nav.switchTab("history") },
                 )
@@ -75,9 +118,17 @@ fun JejakNavHost() {
                 HistoryScreen(onOpen = { nav.navigate("detail/$it") }, onStartNew = { nav.switchTab("record") })
             }
             composable("settings") { SettingsScreen() }
-            composable("detail/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
+            composable(
+                "detail/{id}?fresh={fresh}",
+                listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    // true only when arriving straight from a finished recording → asks for a title.
+                    navArgument("fresh") { type = NavType.BoolType; defaultValue = false },
+                ),
+            ) {
                 DetailScreen(
                     activityId = it.arguments!!.getLong("id"),
+                    fresh = it.arguments!!.getBoolean("fresh"),
                     onBack = { nav.popBackStack() },
                     onShare = { id -> nav.navigate("share/$id") },
                 )
