@@ -11,24 +11,39 @@ Gradient brandGradient(BuildContext context) => context.isDark
     ? const LinearGradient(colors: [Palette.emerald400, Color(0xFF8FD3E8)])
     : const LinearGradient(colors: [Palette.emerald700, Palette.emerald600, Palette.mistDeep]);
 
-/// Paints [child] with [gradient] across its own bounds (top-left → bottom-right, as Compose does).
-class GradientFill extends StatelessWidget {
-  const GradientFill({super.key, required this.gradient, required this.child});
+/// Text filled with [gradient] across its laid-out box (top-left → bottom-right, as Compose does).
+///
+/// The gradient is a paint shader rather than a ShaderMask: script swashes reach outside the text
+/// box, and a mask would leave those parts unpainted (white blobs under "g" and "j").
+class GradientText extends StatelessWidget {
+  const GradientText(this.text, {super.key, required this.style, required this.gradient, this.maxLines = 1, this.textAlign});
+  final String text;
+  final TextStyle style;
   final Gradient gradient;
-  final Widget child;
+  final int maxLines;
+  final TextAlign? textAlign;
 
   @override
-  Widget build(BuildContext context) {
-    final g = gradient is LinearGradient
-        ? LinearGradient(
-            colors: (gradient as LinearGradient).colors,
-            stops: (gradient as LinearGradient).stops,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : gradient;
-    return ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: g.createShader, child: child);
-  }
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: maxLines,
+          ellipsis: '…',
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final g = gradient;
+        final shaderGradient = g is LinearGradient
+            ? LinearGradient(colors: g.colors, stops: g.stops, begin: Alignment.topLeft, end: Alignment.bottomRight)
+            : g;
+        final paint = Paint()..shader = shaderGradient.createShader(Offset.zero & painter.size);
+        painter.dispose();
+        return Text(text,
+            style: style.copyWith(foreground: paint),
+            maxLines: maxLines,
+            overflow: TextOverflow.ellipsis,
+            textAlign: textAlign);
+      });
 }
 
 /// Brush-script text with optional gradient fill, outline and shadow.
@@ -67,9 +82,9 @@ class ScriptText extends StatelessWidget {
     Text layer(TextStyle style) =>
         Text(text, style: style, maxLines: maxLines, overflow: TextOverflow.ellipsis, textAlign: textAlign);
 
-    final fillStyle = base.copyWith(color: gradient != null ? Colors.white : (color ?? context.cs.onSurface));
-    Widget fill = layer(fillStyle);
-    if (gradient != null) fill = GradientFill(gradient: gradient!, child: fill);
+    final Widget fill = gradient != null
+        ? GradientText(text, style: base, gradient: gradient!, maxLines: maxLines, textAlign: textAlign)
+        : layer(base.copyWith(color: color ?? context.cs.onSurface));
 
     final under = outline != null
         ? layer(base.copyWith(
@@ -103,8 +118,9 @@ class Wordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(fontFamily: Fonts.kaushan, fontSize: fontSize, height: 1.3);
-    Widget word = Text('jejak', style: style.copyWith(color: color ?? Colors.white));
-    if (color == null) word = GradientFill(gradient: brandGradient(context), child: word);
+    final word = color == null
+        ? GradientText('jejak', style: style, gradient: brandGradient(context))
+        : Text('jejak', style: style.copyWith(color: color));
     return Semantics(
       label: 'jejak',
       excludeSemantics: true,
@@ -112,8 +128,8 @@ class Wordmark extends StatelessWidget {
         padding: const EdgeInsets.only(right: 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+          // Same style on both parts, so aligned tops mean aligned baselines.
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [word, Text('.', style: style.copyWith(color: Palette.amber))],
         ),
       ),

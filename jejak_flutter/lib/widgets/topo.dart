@@ -67,7 +67,8 @@ abstract final class TopoLines {
 }
 
 class TopoPainter extends CustomPainter {
-  const TopoPainter({required this.color, this.seed = 7, this.strokeWidth = 2.2, this.hills = 3, this.rings = 9});
+  /// [strokeWidth] is in logical pixels: the Kotlin app's `strokePx` divided by the screen density (~2).
+  const TopoPainter({required this.color, this.seed = 7, this.strokeWidth = 1.1, this.hills = 3, this.rings = 9});
   final Color color;
   final int seed, hills, rings;
   final double strokeWidth;
@@ -90,13 +91,36 @@ class TopoPainter extends CustomPainter {
       old.color != color || old.seed != seed || old.strokeWidth != strokeWidth || old.hills != hills || old.rings != rings;
 }
 
+/// Opaque strip behind the status bar so scrolled content never collides with system icons.
+/// Put it last in a Stack, aligned to the top.
+class StatusBarScrim extends StatelessWidget {
+  const StatusBarScrim({super.key, required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(height: MediaQuery.paddingOf(context).top, width: double.infinity, color: color);
+}
+
 /// Draws the contour pattern behind [child]; clip it with the parent's shape.
 class TopoBox extends StatelessWidget {
-  const TopoBox({super.key, required this.color, this.seed = 7, required this.child});
+  const TopoBox({
+    super.key,
+    required this.color,
+    this.seed = 7,
+    this.strokeWidth = 1.1,
+    this.hills = 3,
+    this.rings = 9,
+    required this.child,
+  });
   final Color color;
-  final int seed;
+  final int seed, hills, rings;
+  final double strokeWidth;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: TopoPainter(color: color, seed: seed), child: child);
+  Widget build(BuildContext context) => CustomPaint(
+        painter: TopoPainter(color: color, seed: seed, strokeWidth: strokeWidth, hills: hills, rings: rings),
+        child: child,
+      );
 }
