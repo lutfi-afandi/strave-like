@@ -60,9 +60,14 @@ class _AreaPainter extends CustomPainter {
     if (series.length < 2) return;
     final minX = series.first.distanceM;
     final spanX = series.last.distanceM - minX > 0 ? series.last.distanceM - minX : 1.0;
-    final minY = series.map((p) => p.value).reduce(math.min);
+    final lowY = series.map((p) => p.value).reduce(math.min);
     final maxY = series.map((p) => p.value).reduce(math.max);
-    final spanY = maxY - minY > 0 ? maxY - minY : 1.0;
+    // A floor of 5% of the peak keeps a steady pace flat (and centred) instead of magnifying tiny
+    // wobbles, e.g. an evenly spread treadmill distance. Real GPS variation is far larger.
+    final floor = maxY.abs() * 0.05;
+    final narrow = maxY - lowY < floor;
+    final spanY = narrow ? (floor > 0 ? floor : 1.0) : maxY - lowY;
+    final minY = narrow ? (lowY + maxY) / 2 - spanY / 2 : lowY;
     double x(SeriesPoint p) => (p.distanceM - minX) / spanX * size.width;
     double y(SeriesPoint p) => size.height - (p.value - minY) / spanY * size.height * 0.9;
     final line = Path();

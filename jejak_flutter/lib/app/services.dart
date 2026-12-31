@@ -30,8 +30,12 @@ class AppServices {
   }
 
   /// Starts a recording with the user's current settings.
-  Future<void> startRecording(ActivityType type) =>
-      tracking.start(type, autoPause: settings.current.autoPause, weightKg: settings.current.weightKg);
+  Future<void> startRecording(ActivityType type) => tracking.start(
+    type,
+    autoPause: settings.current.autoPause,
+    weightKg: settings.current.weightKg,
+    strideM: settings.current.strideM,
+  );
 }
 
 /// Makes [AppServices] reachable from any widget via `context.services`.

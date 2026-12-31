@@ -8,8 +8,13 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -34,6 +39,9 @@ import kotlinx.coroutines.launch
 /**
  * Foreground service that keeps GPS recording alive with the screen off, even when the Flutter UI
  * is gone. It owns the location subscription and a one-second ticker. Same as the Kotlin app.
+ *
+ * Treadmill recordings use no GPS: they listen to the step counter instead and hold a partial wake
+ * lock, because without location updates nothing else wakes the CPU for the one-second samples.
  */
 class TrackingService : LifecycleService() {
 
@@ -41,6 +49,16 @@ class TrackingService : LifecycleService() {
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private var ticker: Job? = null
     private var subscribed = false
+    private var stepsRegistered = false
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val sensors by lazy { getSystemService(SensorManager::class.java) }
+
+    private val stepListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (manager.onSteps(event.values[0].toLong())) lifecycleScope.launch { manager.flush() }
+        }
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+    }
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -68,6 +86,7 @@ class TrackingService : LifecycleService() {
                 ActivityType.from(intent.getStringExtra(EXTRA_TYPE) ?: ""),
                 intent.getBooleanExtra(EXTRA_AUTO_PAUSE, true),
                 intent.getDoubleExtra(EXTRA_WEIGHT, 65.0),
+                intent.getDoubleExtra(EXTRA_STRIDE, 0.75),
             )
             ACTION_PAUSE -> lifecycleScope.launch { manager.pauseSession(); updateNotification() }
             ACTION_RESUME -> { manager.resumeSession(); updateNotification() }
@@ -77,25 +96,66 @@ class TrackingService : LifecycleService() {
         return START_NOT_STICKY
     }
 
-    private fun start(type: ActivityType, autoPause: Boolean, weightKg: Double) {
+    private fun start(type: ActivityType, autoPause: Boolean, weightKg: Double, strideM: Double) {
         createChannel()
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, buildNotification(),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
-        )
-        if (!hasLocationPermission()) { stopSelf(); return }
+        val indoor = !type.hasRoute
+        val fgsType = when {
+            indoor && Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+            indoor -> 0 // before Android 14 a type is optional
+            Build.VERSION.SDK_INT >= 29 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            else -> 0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), fgsType)
+        if (!indoor && !hasLocationPermission()) { stopSelf(); return }
+        val stepSensor = indoor && (hasStepCounter() || manager.fakeStepSensor)
         lifecycleScope.launch {
-            manager.begin(type, autoPause, weightKg)
-            subscribe()
+            manager.begin(type, autoPause, weightKg, strideM, stepSensor)
+            if (indoor) {
+                acquireWakeLock()
+                registerSteps()
+            } else {
+                subscribe()
+            }
             ticker?.cancel()
             ticker = launch {
                 while (isActive) {
                     delay(1000)
-                    manager.tick()
+                    if (manager.tick()) manager.flush()
                     updateNotification()
                 }
             }
         }
+    }
+
+    private fun hasStepCounter(): Boolean {
+        if (sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) == null) return false
+        return Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun registerSteps() {
+        if (manager.fakeStepSensor) { manager.onSteps(manager.fakeStepTotal); return } // debug builds only
+        val sensor = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
+        if (!hasStepCounter()) return
+        // No batching delay: the live distance should move while walking.
+        stepsRegistered = sensors.registerListener(stepListener, sensor, SensorManager.SENSOR_DELAY_NORMAL, 0)
+    }
+
+    private fun unregisterSteps() {
+        if (stepsRegistered) sensors.unregisterListener(stepListener)
+        stepsRegistered = false
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jejak:treadmill")
+            .apply { acquire(WAKE_LOCK_MAX_MS) }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.takeIf { it.isHeld }?.release()
+        wakeLock = null
     }
 
     @SuppressLint("MissingPermission")
@@ -114,7 +174,9 @@ class TrackingService : LifecycleService() {
             ticker?.cancel()
             fused.removeLocationUpdates(callback)
             subscribed = false
+            unregisterSteps()
             manager.finish()
+            releaseWakeLock()
             ServiceCompat.stopForeground(this@TrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -122,6 +184,8 @@ class TrackingService : LifecycleService() {
 
     override fun onDestroy() {
         if (subscribed) fused.removeLocationUpdates(callback)
+        unregisterSteps()
+        releaseWakeLock()
         super.onDestroy()
     }
 
@@ -182,6 +246,9 @@ class TrackingService : LifecycleService() {
         const val EXTRA_TYPE = "type"
         const val EXTRA_AUTO_PAUSE = "auto_pause"
         const val EXTRA_WEIGHT = "weight_kg"
+        const val EXTRA_STRIDE = "stride_m"
+        /** Safety net: the lock is released on finish; this only bounds a forgotten recording. */
+        private const val WAKE_LOCK_MAX_MS = 6 * 60 * 60 * 1000L
         private const val CHANNEL_ID = "tracking"
         private const val NOTIFICATION_ID = 7
     }

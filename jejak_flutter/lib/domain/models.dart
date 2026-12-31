@@ -1,12 +1,16 @@
 /// Kind of sport. Thresholds drive GPS filtering, auto-pause and calorie estimates.
-/// Stored by [name] ("RUN", "WALK", "RIDE"), the same strings the Kotlin app wrote.
+/// Stored by [name] ("RUN", "WALK", "RIDE", "TREADMILL"); the first three are the Kotlin app's.
 enum ActivityType {
   // ignore: constant_identifier_names
   RUN('Lari', 12.0, 0.9, 1.036, true),
   // ignore: constant_identifier_names
   WALK('Jalan', 4.5, 0.5, 0.53, true),
   // ignore: constant_identifier_names
-  RIDE('Sepeda', 30.0, 1.5, 0.28, false);
+  RIDE('Sepeda', 30.0, 1.5, 0.28, false),
+
+  /// Indoor, no GPS: distance comes from the step counter, or is entered after finishing.
+  // ignore: constant_identifier_names
+  TREADMILL('Treadmill', 7.0, 0.0, 0.53, true);
 
   const ActivityType(this.label, this.maxSpeedMps, this.autoPauseSpeedMps, this.kcalPerKgKm, this.usesPace);
 
@@ -23,6 +27,9 @@ enum ActivityType {
 
   /// Show pace (min/km) instead of speed (km/h).
   final bool usesPace;
+
+  /// Recorded from GPS. Treadmill points only encode distance (see [Geo.latForDistance]): no map, no GPX.
+  bool get hasRoute => this != TREADMILL;
 
   static ActivityType from(String name) => values.firstWhere((t) => t.name == name, orElse: () => RUN);
 }

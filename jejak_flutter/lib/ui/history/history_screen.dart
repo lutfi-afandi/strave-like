@@ -19,11 +19,14 @@ enum _Filter {
   all('Semua', null),
   run('Lari', ActivityType.RUN),
   walk('Jalan', ActivityType.WALK),
-  ride('Sepeda', ActivityType.RIDE);
+  ride('Sepeda', ActivityType.RIDE),
+  treadmill('Treadmill', ActivityType.TREADMILL);
 
   const _Filter(this.label, this.type);
   final String label;
   final ActivityType? type;
+
+  IconData get icon => type?.icon ?? Icons.grid_view_rounded;
 }
 
 const _months = [
@@ -110,8 +113,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             options: _Filter.values,
             selected: _filter,
             label: (f) => f.label,
+            icon: (f) => f.icon,
             onSelect: (f) => setState(() => _filter = f),
             trackColor: surfaceVariantOf(context),
+            collapse: true,
           ),
           if (items.isEmpty)
             Padding(

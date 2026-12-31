@@ -8,6 +8,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Treadmill mode: step counter, a health-type foreground service (Android 14+; the
+         high-sampling permission is the install-time one that type requires) and a wake lock
+         for the one-second samples with the screen off. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Share screen: saving to Pictures/Jejak on Android 8-9. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -15,6 +22,7 @@
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <!-- JejakApp holds the recorder that the service and the Flutter bridge share. -->
     <application
@@ -49,7 +57,7 @@
         <service
             android:name=".tracking.TrackingService"
             android:exported="false"
-            android:foregroundServiceType="location" />
+            android:foregroundServiceType="location|health" />
         <!-- Share images and GPX files live in cache/shared and are handed out through this. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -4,4 +4,14 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application>
+        <!-- Fake step counter for testing treadmill mode on the emulator (see DebugStepsReceiver). -->
+        <receiver android:name=".DebugStepsReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.mecut.jejak.FAKE_STEP_SENSOR" />
+                <action android:name="com.mecut.jejak.STEPS" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

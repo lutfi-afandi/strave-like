@@ -76,7 +76,9 @@ class RecordingStore(context: Context) : SQLiteOpenHelper(context, "jejak.db", n
         }
         val points = points(activityId)
         val stats = StatsCalculator.compute(points, type, weightKg, endTime - startTime)
-        if (points.size < 2 || stats.distanceM < 20.0) {
+        // A treadmill without a step counter records time only; its distance is entered afterwards.
+        val tooShort = if (type.hasRoute) stats.distanceM < 20.0 else stats.movingTimeMs < 30_000
+        if (points.size < 2 || tooShort) {
             db.delete("activities", "id = ?", arrayOf("$activityId"))
             return false
         }
@@ -89,7 +91,7 @@ class RecordingStore(context: Context) : SQLiteOpenHelper(context, "jejak.db", n
             put("maxSpeedMps", stats.maxSpeedMps)
             put("elevationGainM", stats.elevationGainM)
             put("calories", stats.calories)
-            put("preview", encodePreview(points))
+            put("preview", if (type.hasRoute) encodePreview(points) else "") // treadmill: no route to draw
         }, "id = ?", arrayOf("$activityId"))
         return true
     }

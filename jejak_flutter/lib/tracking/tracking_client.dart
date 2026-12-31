@@ -23,6 +23,8 @@ class LiveStats {
     this.currentSpeedMps = 0,
     this.elevationGainM = 0,
     this.gpsAccuracyM,
+    this.steps = 0,
+    this.stepSensor = false,
   });
 
   final TrackingStatus status;
@@ -35,6 +37,11 @@ class LiveStats {
   final int movingTimeMs;
   final double currentSpeedMps, elevationGainM;
   final double? gpsAccuracyM;
+
+  /// Treadmill only: steps counted so far, and whether the phone has a usable step counter
+  /// (false: distance is entered after finishing).
+  final int steps;
+  final bool stepSensor;
 
   double get avgSpeedMps => movingTimeMs > 0 ? distanceM / (movingTimeMs / 1000.0) : 0.0;
   bool get isActive => status != TrackingStatus.IDLE;
@@ -59,8 +66,13 @@ class TrackingClient extends ValueNotifier<LiveStats> {
 
   void connect() => _sub ??= _events.receiveBroadcastStream().listen(_onEvent);
 
-  Future<void> start(ActivityType type, {required bool autoPause, required double weightKg}) =>
-      _methods.invokeMethod('start', {'type': type.name, 'autoPause': autoPause, 'weightKg': weightKg});
+  Future<void> start(ActivityType type, {required bool autoPause, required double weightKg, required double strideM}) =>
+      _methods.invokeMethod('start', {
+        'type': type.name,
+        'autoPause': autoPause,
+        'weightKg': weightKg,
+        'strideM': strideM,
+      });
   Future<void> pause() => _methods.invokeMethod('pause');
   Future<void> resume() => _methods.invokeMethod('resume');
   Future<void> stop() => _methods.invokeMethod('stop');
@@ -93,6 +105,8 @@ class TrackingClient extends ValueNotifier<LiveStats> {
           currentSpeedMps: e['currentSpeedMps'] as double,
           elevationGainM: e['elevationGainM'] as double,
           gpsAccuracyM: e['gpsAccuracyM'] as double?,
+          steps: e['steps'] as int? ?? 0,
+          stepSensor: e['stepSensor'] as bool? ?? false,
         );
       case 'finished':
         onDatabaseChanged?.call();

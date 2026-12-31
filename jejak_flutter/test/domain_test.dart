@@ -57,7 +57,28 @@ void main() {
     });
 
     test('calories use kcal per kg per km', () {
-      expect(StatsCalculator.calories(ActivityType.RUN, 70, 5000), 362); // 1.036 * 70 * 5
+      expect(StatsCalculator.calories(ActivityType.RUN, 70, 5000, 3), 362); // 1.036 * 70 * 5
+    });
+
+    test('treadmill calories count as walking below 7.2 km/h and running above', () {
+      expect(StatsCalculator.calories(ActivityType.TREADMILL, 70, 5000, 1.5), 185); // 0.53 * 70 * 5
+      expect(StatsCalculator.calories(ActivityType.TREADMILL, 70, 5000, 2.5), 362);
+    });
+
+    test('treadmill points encode distance in latitude', () {
+      // One point per second at 2 m/s, a pause (segment 1 starts at the same distance), then 2 m/s again.
+      final pts = [
+        for (var i = 0; i <= 600; i++)
+          TrackPoint(time: i * 1000, lat: Geo.latForDistance(i * 2.0), lon: 0, accuracy: 0, segment: 0),
+        for (var i = 0; i <= 300; i++)
+          TrackPoint(time: 700000 + i * 1000, lat: Geo.latForDistance(1200 + i * 2.0), lon: 0, accuracy: 0, segment: 1),
+      ];
+      final s = StatsCalculator.compute(pts, ActivityType.TREADMILL, 70, 1000000);
+      expect(s.distanceM, closeTo(1800, 0.01));
+      expect(s.movingTimeMs, 900000);
+      expect(s.avgSpeedMps, closeTo(2, 0.0001));
+      expect(s.splits.first.durationMs, closeTo(500000, 2)); // 1 km at 2 m/s
+      expect(s.elevationGainM, 0);
     });
   });
 
@@ -68,6 +89,10 @@ void main() {
       expect(Format.duration(3723000), '1:02:03');
       expect(Format.pace(0.1), '--:--');
       expect(Format.speedValue(ActivityType.RIDE, 5), ('18.0', 'km/j'));
+      expect(Format.count(0), '0');
+      expect(Format.count(999), '999');
+      expect(Format.count(12345), '12.345');
+      expect(Format.count(1234567), '1.234.567');
     });
 
     test('dates in Indonesian', () {

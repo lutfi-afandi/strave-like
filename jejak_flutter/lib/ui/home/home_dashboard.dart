@@ -112,6 +112,7 @@ class HomeDashboard extends StatelessWidget {
                             label: (t) => t.label,
                             icon: (t) => t.icon,
                             onSelect: onType,
+                            collapse: true,
                           ),
                           const SizedBox(height: 12),
                           InkButton('Mulai ${type.label}', onPressed: onStart, leading: Icons.play_arrow_rounded),

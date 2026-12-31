@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import '../theme/jejak_colors.dart';
 
 /// Segmented control in a soft track; the selected option is a raised white pill.
+///
+/// With [collapse] (for more options than fit as labels), the selected pill widens to show its icon
+/// and label while the others shrink to their icon; widths animate on every change.
 class PillTabs<T> extends StatelessWidget {
   const PillTabs({
     super.key,
@@ -13,7 +16,8 @@ class PillTabs<T> extends StatelessWidget {
     required this.onSelect,
     this.icon,
     this.trackColor,
-  });
+    this.collapse = false,
+  }) : assert(!collapse || icon != null, 'collapsed pills show only their icon');
 
   final List<T> options;
   final T selected;
@@ -23,6 +27,12 @@ class PillTabs<T> extends StatelessWidget {
 
   /// Defaults to translucent white, for use on tinted cards.
   final Color? trackColor;
+  final bool collapse;
+
+  static const _gap = 4.0;
+
+  /// Share of the width the selected pill takes compared with one collapsed pill.
+  static const _selectedWeight = 2.4;
 
   @override
   Widget build(BuildContext context) {
@@ -33,23 +43,46 @@ class PillTabs<T> extends StatelessWidget {
         color: trackColor ?? Colors.white.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          for (final (i, option) in options.indexed) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(child: _pill(context, jc, option, option == selected)),
-          ],
-        ],
-      ),
+      child: collapse
+          ? LayoutBuilder(
+              builder: (context, constraints) {
+                final free = constraints.maxWidth - _gap * (options.length - 1);
+                final unit = free / (options.length - 1 + _selectedWeight);
+                return Row(
+                  children: [
+                    for (final (i, option) in options.indexed) ...[
+                      if (i > 0) const SizedBox(width: _gap),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.fastOutSlowIn,
+                        width: option == selected ? unit * _selectedWeight : unit,
+                        child: _pill(context, jc, option, option == selected),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            )
+          : Row(
+              children: [
+                for (final (i, option) in options.indexed) ...[
+                  if (i > 0) const SizedBox(width: _gap),
+                  Expanded(child: _pill(context, jc, option, option == selected)),
+                ],
+              ],
+            ),
     );
   }
 
   Widget _pill(BuildContext context, JejakColors jc, T option, bool isSelected) {
     final fg = isSelected ? context.cs.onSurface : jc.muted;
+    final showLabel = !collapse || isSelected;
     return Semantics(
       selected: isSelected,
       button: true,
       inMutuallyExclusiveGroup: true,
+      label: collapse ? label(option) : null,
+      excludeSemantics: collapse,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         height: 44,
@@ -62,22 +95,24 @@ class PillTabs<T> extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => onSelect(option),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon!(option), size: 18, color: isSelected ? context.cs.primary : jc.muted),
-                  const SizedBox(width: 6),
+            child: ClipRect(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) Icon(icon!(option), size: 18, color: isSelected ? context.cs.primary : jc.muted),
+                  if (icon != null && showLabel) const SizedBox(width: 6),
+                  if (showLabel)
+                    Flexible(
+                      child: Text(
+                        label(option),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: collapse ? TextOverflow.clip : TextOverflow.ellipsis,
+                        style: context.tt.labelLarge?.copyWith(color: fg),
+                      ),
+                    ),
                 ],
-                Flexible(
-                  child: Text(
-                    label(option),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.tt.labelLarge?.copyWith(color: fg),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -90,24 +125,29 @@ class PillTabs<T> extends StatelessWidget {
 class InkButton extends StatelessWidget {
   const InkButton(this.text, {super.key, required this.onPressed, this.leading});
   final String text;
-  final VoidCallback onPressed;
+
+  /// Null shows the button faded and ignores taps (e.g. until a form is valid).
+  final VoidCallback? onPressed;
   final IconData? leading;
 
   @override
   Widget build(BuildContext context) {
     final jc = context.jc;
+    final action = onPressed;
     return SizedBox(
       width: double.infinity,
       height: 56,
       child: Material(
-        color: jc.ink,
+        color: action == null ? jc.ink.withValues(alpha: 0.38) : jc.ink,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            HapticFeedback.vibrate(); // Android LONG_PRESS, as in the Compose app
-            onPressed();
-          },
+          onTap: action == null
+              ? null
+              : () {
+                  HapticFeedback.vibrate(); // Android LONG_PRESS, as in the Compose app
+                  action();
+                },
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

@@ -15,7 +15,11 @@ class Settings {
     this.autoPause = true,
     this.keepScreenOn = false,
     this.onboarded = false,
+    this.strideM = defaultStrideM,
   });
+
+  /// Starting guess for treadmill step length; corrected after each treadmill session.
+  static const defaultStrideM = 0.75;
 
   final String name;
   final double weightKg;
@@ -25,12 +29,23 @@ class Settings {
   /// False until the first-run setup (welcome → profile → permissions) has been completed or skipped.
   final bool onboarded;
 
-  Settings copyWith({String? name, double? weightKg, bool? autoPause, bool? keepScreenOn, bool? onboarded}) => Settings(
+  /// Treadmill: metres per step, calibrated from the distance the treadmill showed.
+  final double strideM;
+
+  Settings copyWith({
+    String? name,
+    double? weightKg,
+    bool? autoPause,
+    bool? keepScreenOn,
+    bool? onboarded,
+    double? strideM,
+  }) => Settings(
     name: name ?? this.name,
     weightKg: weightKg ?? this.weightKg,
     autoPause: autoPause ?? this.autoPause,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
     onboarded: onboarded ?? this.onboarded,
+    strideM: strideM ?? this.strideM,
   );
 }
 
@@ -88,6 +103,7 @@ class SettingsRepository extends ValueNotifier<Settings> {
   static const _name = 'name', _weight = 'weight_kg', _autoPause = 'auto_pause';
   static const _keepScreenOn = 'keep_screen_on', _onboarded = 'onboarded';
   static const _legacyChecked = 'legacy_checked';
+  static const _stride = 'treadmill_stride_m';
 
   Settings get current => value;
 
@@ -105,6 +121,7 @@ class SettingsRepository extends ValueNotifier<Settings> {
       autoPause: all[_autoPause] as bool? ?? true,
       keepScreenOn: all[_keepScreenOn] as bool? ?? false,
       onboarded: all[_onboarded] as bool? ?? false,
+      strideM: (all[_stride] as num?)?.toDouble() ?? Settings.defaultStrideM,
     );
   }
 
@@ -145,6 +162,14 @@ class SettingsRepository extends ValueNotifier<Settings> {
     value = value.copyWith(keepScreenOn: on);
     await _store.write(_keepScreenOn, on);
   }
+
+  Future<void> setStride(double m) async {
+    final v = m.clamp(minStrideM, maxStrideM);
+    value = value.copyWith(strideM: v);
+    await _store.write(_stride, v);
+  }
+
+  static const minStrideM = 0.3, maxStrideM = 1.6;
 
   Future<void> setOnboarded() async {
     value = value.copyWith(onboarded: true);

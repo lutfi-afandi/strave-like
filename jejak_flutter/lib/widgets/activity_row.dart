@@ -14,6 +14,7 @@ extension ActivityTypeIcon on ActivityType {
     ActivityType.RUN => Icons.directions_run_rounded,
     ActivityType.WALK => Icons.directions_walk_rounded,
     ActivityType.RIDE => Icons.directions_bike_rounded,
+    ActivityType.TREADMILL => Icons.fitness_center_rounded,
   };
 }
 
@@ -44,10 +45,16 @@ class ActivityRow extends StatelessWidget {
                 strokeWidth: 0.7,
                 hills: 1,
                 rings: 6,
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: RouteShape(ActivityRepository.decodePreview(a.preview), color: jc.route, strokeWidth: 2.5),
-                ),
+                child: a.type.hasRoute
+                    ? Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: RouteShape(
+                          ActivityRepository.decodePreview(a.preview),
+                          color: jc.route,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : Center(child: Icon(a.type.icon, size: 30, color: jc.route)),
               ),
             ),
           ),

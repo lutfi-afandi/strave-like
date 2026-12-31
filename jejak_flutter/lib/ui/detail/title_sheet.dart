@@ -12,6 +12,7 @@ List<String> _suggestions(ActivityType type) => switch (type) {
   ActivityType.RUN => ['Lari pagi di taman', 'Long run santai', 'Interval biar kencang', 'OTW 70 kg'],
   ActivityType.WALK => ['Jalan pagi di taman', 'Jalan santai sore', 'Keliling komplek', 'OTW 70 kg'],
   ActivityType.RIDE => ['Gowes pagi', 'Gowes santai sore', 'Bike to work', 'Nanjak terus'],
+  ActivityType.TREADMILL => ['Treadmill pagi', 'Jalan cepat di gym', 'Lari di tempat', 'OTW 70 kg'],
 };
 
 /// Bottom sheet to name an activity. Opens with the current title selected, so typing replaces it.

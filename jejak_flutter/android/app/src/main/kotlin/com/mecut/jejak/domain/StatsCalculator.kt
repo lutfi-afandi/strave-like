@@ -87,7 +87,7 @@ object StatsCalculator {
             // Too short for a full window: best equals average.
             maxSpeedMps = if (maxSpeed > 0) maxSpeed else if (moving > 0) distance / (moving / 1000.0) else 0.0,
             elevationGainM = elevation.gain,
-            calories = calories(type, weightKg, distance),
+            calories = calories(type, weightKg, distance, if (moving > 0) distance / (moving / 1000.0) else 0.0),
             splits = splits,
             speedSeries = downsample(speedSeries, 240),
             elevationSeries = downsample(elevationSeries, 240),
@@ -110,8 +110,14 @@ object StatsCalculator {
         return (cumD[end] - cumD[start]) / (dt / 1000.0)
     }
 
-    fun calories(type: ActivityType, weightKg: Double, distanceM: Double): Int =
-        (type.kcalPerKgKm * weightKg * distanceM / 1000.0).toInt()
+    fun calories(type: ActivityType, weightKg: Double, distanceM: Double, avgSpeedMps: Double): Int {
+        // On a treadmill people walk or run: above ~7 km/h count it as running.
+        val perKgKm = if (type == ActivityType.TREADMILL && avgSpeedMps >= RUN_SPEED_MPS) ActivityType.RUN.kcalPerKgKm
+        else type.kcalPerKgKm
+        return (perKgKm * weightKg * distanceM / 1000.0).toInt()
+    }
+
+    private const val RUN_SPEED_MPS = 2.0
 
     fun downsample(series: List<SeriesPoint>, maxPoints: Int): List<SeriesPoint> {
         if (series.size <= maxPoints) return series

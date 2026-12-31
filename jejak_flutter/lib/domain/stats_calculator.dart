@@ -99,7 +99,7 @@ abstract final class StatsCalculator {
       // Too short for a full window: best equals average.
       maxSpeedMps: maxSpeed > 0 ? maxSpeed : avg,
       elevationGainM: elevation.gain,
-      calories: calories(type, weightKg, distance),
+      calories: calories(type, weightKg, distance, avg),
       splits: splits,
       speedSeries: downsample(speedSeries, 240),
       elevationSeries: downsample(elevationSeries, 240),
@@ -119,8 +119,15 @@ abstract final class StatsCalculator {
     return (cumD[end] - cumD[start]) / (dt / 1000.0);
   }
 
-  static int calories(ActivityType type, double weightKg, double distanceM) =>
-      (type.kcalPerKgKm * weightKg * distanceM / 1000.0).truncate();
+  static int calories(ActivityType type, double weightKg, double distanceM, double avgSpeedMps) {
+    // On a treadmill people walk or run: above ~7 km/h count it as running.
+    final perKgKm = type == ActivityType.TREADMILL && avgSpeedMps >= _runSpeedMps
+        ? ActivityType.RUN.kcalPerKgKm
+        : type.kcalPerKgKm;
+    return (perKgKm * weightKg * distanceM / 1000.0).truncate();
+  }
+
+  static const _runSpeedMps = 2.0;
 
   static List<SeriesPoint> downsample(List<SeriesPoint> series, int maxPoints) {
     if (series.length <= maxPoints) return series;

@@ -12,13 +12,16 @@ import '../../domain/gpx.dart';
 import '../../domain/models.dart';
 import '../../theme/jejak_colors.dart';
 import '../../theme/typography.dart';
+import '../../widgets/activity_row.dart';
 import '../../widgets/area_chart.dart';
 import '../../widgets/brand_text.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/route_map.dart';
 import '../../widgets/stat_pill.dart';
+import '../../widgets/topo.dart';
 import '../share/share_screen.dart';
+import 'distance_sheet.dart';
 import 'title_sheet.dart';
 
 const _mapHeight = 380.0;
@@ -56,8 +59,35 @@ class _DetailScreenState extends State<DetailScreen> {
         _title = d.activity.title;
       });
       // Straight after finishing a recording, ask for a title (like Strava's save screen).
-      if (widget.fresh) WidgetsBinding.instance.addPostFrameCallback((_) => _editTitle());
+      // A treadmill first asks for the distance its display showed.
+      if (widget.fresh) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!d.type.hasRoute) await _editDistance(calibrate: true);
+          if (mounted) await _editTitle();
+        });
+      }
     });
+  }
+
+  /// Treadmill: corrects the distance from the treadmill's display. Right after recording with a
+  /// step counter, the correction also tunes the stride length for next time.
+  Future<void> _editDistance({bool calibrate = false}) async {
+    final d = _detail;
+    if (d == null) return;
+    final meters = await showDistanceSheet(
+      context,
+      estimateM: d.stats.distanceM,
+      prompt: calibrate ? 'Berapa jaraknya?' : 'Ubah jarak',
+    );
+    if (meters == null || !mounted) return;
+    final services = context.services;
+    final before = await _repo.setTreadmillDistance(widget.activityId, meters);
+    // Only a reasonably long step-based estimate says something about the stride.
+    if (calibrate && before >= 100) {
+      await services.settings.setStride(services.settings.current.strideM * meters / before);
+    }
+    final fresh = await _repo.detail(widget.activityId);
+    if (mounted && fresh != null) setState(() => _detail = fresh);
   }
 
   @override
@@ -137,7 +167,9 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: RouteMap(points: d.points, bottomInset: _pillOverlap + 48, topInset: 72),
+                        child: d.type.hasRoute
+                            ? RouteMap(points: d.points, bottomInset: _pillOverlap + 48, topInset: 72)
+                            : _IndoorHero(d.type),
                       ),
                       // Fade the map into the page so the overlapping pill reads as part of the content.
                       Positioned(
@@ -223,13 +255,15 @@ class _DetailScreenState extends State<DetailScreen> {
                           value: '${s.calories}',
                           unit: 'kkal',
                         ),
-                        const SizedBox(height: 10),
-                        MetricRow(
-                          title: 'Elevasi naik',
-                          helper: 'Total tanjakan',
-                          value: '${s.elevationGainM.truncate()}',
-                          unit: 'm',
-                        ),
+                        if (d.type.hasRoute) ...[
+                          const SizedBox(height: 10),
+                          MetricRow(
+                            title: 'Elevasi naik',
+                            helper: 'Total tanjakan',
+                            value: '${s.elevationGainM.truncate()}',
+                            unit: 'm',
+                          ),
+                        ],
                         if (d.type.usesPace) ...[
                           const SizedBox(height: 10),
                           MetricRow(
@@ -242,7 +276,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         if (s.splits.isNotEmpty) ...[
                           const SizedBox(height: 24),
                           const SectionHeader('Split per km'),
-                          JCard(child: _Splits(s.splits, d.type.usesPace)),
+                          JCard(child: _Splits(s.splits, d.type.usesPace, showElevation: d.type.hasRoute)),
                         ],
                         if (s.speedSeries.length > 2) ...[
                           const SizedBox(height: 24),
@@ -309,11 +343,18 @@ class _DetailScreenState extends State<DetailScreen> {
                         onPressed: _editTitle,
                         child: const Text('Ubah judul'),
                       ),
-                      MenuItemButton(
-                        leadingIcon: const Icon(Icons.file_download_rounded),
-                        onPressed: _exportGpx,
-                        child: const Text('Ekspor GPX'),
-                      ),
+                      if (d.type.hasRoute)
+                        MenuItemButton(
+                          leadingIcon: const Icon(Icons.file_download_rounded),
+                          onPressed: _exportGpx,
+                          child: const Text('Ekspor GPX'),
+                        )
+                      else
+                        MenuItemButton(
+                          leadingIcon: const Icon(Icons.straighten_rounded),
+                          onPressed: _editDistance,
+                          child: const Text('Ubah jarak'),
+                        ),
                       MenuItemButton(
                         leadingIcon: const Icon(Icons.delete_rounded),
                         onPressed: _confirmDelete,
@@ -356,9 +397,12 @@ class _DetailScreenState extends State<DetailScreen> {
 
 /// Horizontal pace bars: longer = faster, fastest full km highlighted with a trophy.
 class _Splits extends StatelessWidget {
-  const _Splits(this.splits, this.usesPace);
+  const _Splits(this.splits, this.usesPace, {this.showElevation = true});
   final List<Split> splits;
   final bool usesPace;
+
+  /// Off for treadmill, which has no altitude.
+  final bool showElevation;
 
   @override
   Widget build(BuildContext context) {
@@ -424,17 +468,47 @@ class _Splits extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(
-            width: 48,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Text(
-                '${delta >= 0 ? '+' : ''}${delta.truncate()} m',
-                style: context.tt.labelSmall?.copyWith(color: jc.muted),
+          if (showElevation)
+            SizedBox(
+              width: 48,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                  '${delta >= 0 ? '+' : ''}${delta.truncate()} m',
+                  style: context.tt.labelSmall?.copyWith(color: jc.muted),
+                ),
               ),
             ),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Treadmill header in place of the map: contour backdrop with the activity icon.
+class _IndoorHero extends StatelessWidget {
+  const _IndoorHero(this.type);
+  final ActivityType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final jc = context.jc;
+    return ColoredBox(
+      color: jc.mint,
+      child: TopoBox(
+        color: jc.topo.withValues(alpha: 0.16),
+        seed: 5,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 40, bottom: _pillOverlap + 24),
+          child: Center(
+            child: Container(
+              width: 112,
+              height: 112,
+              decoration: BoxDecoration(color: jc.card, shape: BoxShape.circle),
+              child: Icon(type.icon, size: 48, color: context.cs.primary),
+            ),
+          ),
+        ),
       ),
     );
   }

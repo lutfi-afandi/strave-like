@@ -69,9 +69,10 @@ class _ShareScreenState extends State<ShareScreen> {
       speedValue: speed,
       speedUnit: unit == '/km' ? ' /km' : ' $unit',
       speedLabel: d.type.usesPace ? 'Pace' : 'Kecepatan',
-      elevation: '${d.stats.elevationGainM.truncate()} m',
-      calories: '${d.stats.calories} kkal',
-      route: [for (final p in d.points) (p.lat, p.lon)],
+      extraLabel: d.type.hasRoute ? 'Elevasi' : 'Kalori',
+      extraValue: d.type.hasRoute ? '${d.stats.elevationGainM.truncate()} m' : '${d.stats.calories} kkal',
+      route: d.type.hasRoute ? [for (final p in d.points) (p.lat, p.lon)] : const [],
+      profile: d.type.hasRoute ? const [] : [for (final p in d.stats.speedSeries) p.value],
     );
   }
 

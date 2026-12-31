@@ -17,7 +17,9 @@ import '../../theme/typography.dart';
 import '../../tracking/tracking_client.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/route_map.dart';
+import '../../widgets/activity_row.dart';
 import '../../widgets/stat_pill.dart';
+import '../../widgets/topo.dart';
 import '../home/home_dashboard.dart';
 
 class RecordScreen extends StatefulWidget {
@@ -72,6 +74,7 @@ class _RecordScreenState extends State<RecordScreen> {
     ..showSnackBar(SnackBar(content: Text(msg)));
 
   Future<void> _start() async {
+    if (!_type.hasRoute) return _startTreadmill();
     if (await Permission.location.isGranted) {
       await _s.startRecording(_type);
       return;
@@ -82,6 +85,17 @@ class _RecordScreenState extends State<RecordScreen> {
     } else if (mounted) {
       _snack('Izin lokasi presisi dibutuhkan untuk merekam rute');
     }
+  }
+
+  /// Treadmill needs no location; steps need the physical-activity permission. Without it (or without
+  /// a step counter) it still records time, and the distance is entered after finishing.
+  Future<void> _startTreadmill() async {
+    final result = await [Permission.activityRecognition, Permission.notification].request();
+    if (!mounted) return;
+    if (!(result[Permission.activityRecognition]?.isGranted ?? false)) {
+      _snack('Tanpa izin aktivitas fisik, langkah tidak dihitung. Jarak diisi setelah selesai.');
+    }
+    await _s.startRecording(_type);
   }
 
   @override
@@ -158,10 +172,13 @@ class _ActiveRecordingState extends State<_ActiveRecording> {
     final live = widget.live;
     final jc = context.jc;
     final (speed, unit) = Format.speedValue(live.type, live.avgSpeedMps);
+    final indoor = !live.type.hasRoute;
     return Stack(
       children: [
         Positioned.fill(
-          child: RouteMap(points: live.points, follow: true, bottomInset: _sheetHeight),
+          child: indoor
+              ? _TreadmillStage(live: live, bottomInset: _sheetHeight)
+              : RouteMap(points: live.points, follow: true, bottomInset: _sheetHeight),
         ),
         Positioned(
           top: MediaQuery.paddingOf(context).top + 12,
@@ -207,7 +224,10 @@ class _ActiveRecordingState extends State<_ActiveRecording> {
                     items: [
                       StatItem('Waktu', Format.duration(live.movingTimeMs)),
                       StatItem(live.type.usesPace ? 'Pace' : 'Kecepatan', speed, unit),
-                      StatItem('Elevasi', '${live.elevationGainM.truncate()}', 'm'),
+                      if (indoor)
+                        StatItem('Langkah', live.stepSensor ? Format.count(live.steps) : '–')
+                      else
+                        StatItem('Elevasi', '${live.elevationGainM.truncate()}', 'm'),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -257,6 +277,65 @@ class _ActiveRecordingState extends State<_ActiveRecording> {
   }
 }
 
+/// Treadmill stand-in for the map: the contour backdrop with the step count in the middle.
+/// The icon gives a small bounce whenever new steps arrive.
+class _TreadmillStage extends StatelessWidget {
+  const _TreadmillStage({required this.live, required this.bottomInset});
+  final LiveStats live;
+  final double bottomInset;
+
+  @override
+  Widget build(BuildContext context) {
+    final jc = context.jc;
+    return ColoredBox(
+      color: jc.mint,
+      child: TopoBox(
+        color: jc.topo.withValues(alpha: 0.16),
+        seed: 5,
+        child: Padding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 64, bottom: bottomInset),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TweenAnimationBuilder<double>(
+                  key: ValueKey(live.steps),
+                  tween: Tween(begin: live.steps > 0 ? 1.08 : 1.0, end: 1.0),
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeOutBack,
+                  builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                  child: Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(color: jc.card, shape: BoxShape.circle),
+                    child: Icon(live.type.icon, size: 52, color: context.cs.primary),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (live.stepSensor) ...[
+                  Text(
+                    Format.count(live.steps),
+                    style: statStyle(44, weight: FontWeight.bold).copyWith(color: jc.onMint),
+                  ),
+                  Text('langkah', style: context.tt.labelLarge?.copyWith(color: jc.onMint.withValues(alpha: 0.7))),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 48),
+                    child: Text(
+                      'Langkah tidak terhitung di HP ini.\nJarak diisi dari layar treadmill setelah selesai.',
+                      textAlign: TextAlign.center,
+                      style: context.tt.bodyMedium?.copyWith(color: jc.onMint.withValues(alpha: 0.8)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Control extends StatelessWidget {
   const _Control(this.caption, this.child);
   final String caption;
@@ -282,7 +361,7 @@ class _StatusChip extends StatelessWidget {
     final (text, dot) = switch (live.status) {
       TrackingStatus.PAUSED => ('Dijeda', Palette.amber),
       TrackingStatus.AUTO_PAUSED => ('Jeda otomatis', Palette.amber),
-      _ when live.points.isEmpty => ('Mencari sinyal GPS…', Palette.amber),
+      _ when live.points.isEmpty && live.type.hasRoute => ('Mencari sinyal GPS…', Palette.amber),
       _ when acc != null && acc > 15 => ('GPS lemah · ${live.type.label}', Palette.coral),
       _ => ('Merekam · ${live.type.label}', Palette.emerald400),
     };

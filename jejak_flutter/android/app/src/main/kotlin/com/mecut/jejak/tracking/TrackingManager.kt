@@ -36,15 +36,26 @@ class TrackingManager(private val context: Context, private val store: Recording
     val changed: SharedFlow<Unit> = _changed
 
     private var session: TrackingSession? = null
+
+    /** Debug builds only (DebugStepsReceiver): pretend there is a step counter, for the emulator. */
+    @Volatile var fakeStepSensor = false
+    var fakeStepTotal = 0L
+        private set
+
+    fun debugSteps(count: Int) {
+        fakeStepTotal += count
+        onSteps(fakeStepTotal)
+    }
     private var weightKg = DEFAULT_WEIGHT
     private val pending = mutableListOf<TrackPoint>()
     private val prefs = context.getSharedPreferences("jejak_tracking", Context.MODE_PRIVATE)
 
     // ---- Commands from Flutter ----
-    fun start(type: ActivityType, autoPause: Boolean, weightKg: Double) = send(TrackingService.ACTION_START) {
+    fun start(type: ActivityType, autoPause: Boolean, weightKg: Double, strideM: Double) = send(TrackingService.ACTION_START) {
         putExtra(TrackingService.EXTRA_TYPE, type.name)
         putExtra(TrackingService.EXTRA_AUTO_PAUSE, autoPause)
         putExtra(TrackingService.EXTRA_WEIGHT, weightKg)
+        putExtra(TrackingService.EXTRA_STRIDE, strideM)
     }
     fun pause() = send(TrackingService.ACTION_PAUSE)
     fun resume() = send(TrackingService.ACTION_RESUME)
@@ -57,14 +68,21 @@ class TrackingManager(private val context: Context, private val store: Recording
     }
 
     // ---- Called by TrackingService ----
-    internal suspend fun begin(type: ActivityType, autoPause: Boolean, weightKg: Double) {
+    internal suspend fun begin(
+        type: ActivityType,
+        autoPause: Boolean,
+        weightKg: Double,
+        strideM: Double = 0.0,
+        stepSensor: Boolean = false,
+    ) {
         if (session != null) return
         this.weightKg = weightKg
         // Remembered for salvaging an interrupted recording after a crash (no Dart side then).
         prefs.edit().putFloat(KEY_WEIGHT, weightKg.toFloat()).apply()
         val startTime = System.currentTimeMillis()
         val id = withContext(Dispatchers.IO) { store.start(type, startTime) }
-        session = TrackingSession(type, id, startTime, autoPause).also { it.tick(now()) }
+        session = TrackingSession(type, id, startTime, autoPause, strideM = strideM, stepSensor = stepSensor)
+            .also { it.tick(now()) }
         publish()
     }
 
@@ -76,12 +94,32 @@ class TrackingManager(private val context: Context, private val store: Recording
         return pending.size >= 15
     }
 
-    internal fun tick() {
-        session?.tick(now())
+    /** Treadmill: a step-counter total. Returns true when enough points are buffered to be worth writing. */
+    internal fun onSteps(total: Long): Boolean {
+        val s = session ?: return false
+        s.onSteps(total, now(), System.currentTimeMillis())?.let { pending += it }
         publish()
+        return pending.size >= 15
     }
 
-    internal suspend fun pauseSession() { session?.pause(now()); flush(); publish() }
+    /** Returns true when enough points are buffered to be worth writing. */
+    internal fun tick(): Boolean {
+        val s = session ?: return false
+        // Treadmill: one point per recording second (before the tick, which may auto-pause).
+        s.sample(System.currentTimeMillis())?.let { pending += it }
+        s.tick(now())
+        publish()
+        return pending.size >= 15
+    }
+
+    internal suspend fun pauseSession() {
+        session?.let { s ->
+            s.sample(System.currentTimeMillis())?.let { pending += it } // keep the last steps before the pause
+            s.pause(now())
+        }
+        flush()
+        publish()
+    }
     internal fun resumeSession() { session?.resume(now()); publish() }
 
     internal suspend fun flush() {
@@ -94,6 +132,7 @@ class TrackingManager(private val context: Context, private val store: Recording
 
     internal suspend fun finish() {
         val s = session ?: return
+        s.sample(System.currentTimeMillis())?.let { pending += it }
         s.pause(now())
         flush()
         val kept = withContext(Dispatchers.IO) { store.finish(s.activityId, System.currentTimeMillis(), weightKg) }

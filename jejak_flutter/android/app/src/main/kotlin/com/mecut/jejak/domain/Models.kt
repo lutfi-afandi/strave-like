@@ -14,7 +14,13 @@ enum class ActivityType(
 ) {
     RUN("Lari", 12.0, 0.9, 1.036, true),
     WALK("Jalan", 4.5, 0.5, 0.53, true),
-    RIDE("Sepeda", 30.0, 1.5, 0.28, false);
+    RIDE("Sepeda", 30.0, 1.5, 0.28, false),
+
+    /** Indoor: no GPS. Distance comes from the step counter (see [TrackingSession.onSteps]). */
+    TREADMILL("Treadmill", 7.0, 0.0, 0.53, true);
+
+    /** Recorded from GPS positions; false for treadmill, whose points only encode distance. */
+    val hasRoute: Boolean get() = this != TREADMILL
 
     companion object {
         fun from(name: String): ActivityType = entries.firstOrNull { it.name == name } ?: RUN

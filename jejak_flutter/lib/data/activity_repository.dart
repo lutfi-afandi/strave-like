@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
 
+import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/stats_calculator.dart';
 
@@ -137,6 +138,64 @@ class ActivityRepository {
   Future<void> delete(int id) async {
     await _db.delete('activities', where: 'id = ?', whereArgs: [id]);
     refresh();
+  }
+
+  /// Treadmill: replaces the estimated distance with what the treadmill showed. A step-counted
+  /// recording is scaled; one without a step counter gets an even pace over its moving time.
+  /// Statistics are stored again. Returns the distance before the change (0 without a step counter).
+  Future<double> setTreadmillDistance(int id, double meters) async {
+    final activity = await get(id);
+    if (activity == null || activity.type.hasRoute) return 0;
+    final rows = await _db.query(
+      'track_points',
+      columns: ['id', 'time', 'lat', 'segment'],
+      where: 'activityId = ?',
+      whereArgs: [id],
+      orderBy: 'time',
+    );
+    if (rows.length < 2) return 0;
+    // The latitude encodes the distance covered so far, so the last point holds the total.
+    final before = Geo.between(
+      const TrackPoint(time: 0, lat: 0, lon: 0, accuracy: 0, segment: 0),
+      TrackPoint(time: 0, lat: (rows.last['lat'] as num).toDouble(), lon: 0, accuracy: 0, segment: 0),
+    );
+
+    final List<double> lats;
+    if (before >= 1) {
+      final k = meters / before;
+      lats = [for (final r in rows) (r['lat'] as num).toDouble() * k];
+    } else {
+      // Spread the distance over moving time; pause gaps (segment changes) add none.
+      final cumT = List<int>.filled(rows.length, 0);
+      for (var i = 1; i < rows.length; i++) {
+        final same = rows[i]['segment'] == rows[i - 1]['segment'];
+        cumT[i] = cumT[i - 1] + (same ? (rows[i]['time'] as int) - (rows[i - 1]['time'] as int) : 0);
+      }
+      final total = cumT.last;
+      lats = [for (final t in cumT) Geo.latForDistance(total > 0 ? meters * t / total : 0)];
+    }
+
+    final batch = _db.batch();
+    for (final (i, r) in rows.indexed) {
+      batch.update('track_points', {'lat': lats[i]}, where: 'id = ?', whereArgs: [r['id']]);
+    }
+    await batch.commit(noResult: true);
+
+    final stats = StatsCalculator.compute(await points(id), activity.type, _weightKg(), activity.elapsedTimeMs);
+    await _db.update(
+      'activities',
+      {
+        'distanceM': stats.distanceM,
+        'movingTimeMs': stats.movingTimeMs,
+        'avgSpeedMps': stats.avgSpeedMps,
+        'maxSpeedMps': stats.maxSpeedMps,
+        'calories': stats.calories,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    refresh();
+    return before;
   }
 
   /// Tells listeners the table changed (also called after the native recorder finishes one).

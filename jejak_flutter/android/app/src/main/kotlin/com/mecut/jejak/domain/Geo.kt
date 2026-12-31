@@ -18,6 +18,13 @@ object Geo {
     }
 
     fun distance(a: TrackPoint, b: TrackPoint) = distance(a.lat, a.lon, b.lat, b.lon)
+
+    /**
+     * Treadmill points have no real position. They are stored along the prime meridian (lon 0) with
+     * the latitude encoding the distance covered so far, so [distance] between two of them is exactly
+     * the distance walked, and splits, speed charts and best pace work unchanged.
+     */
+    fun latForDistance(meters: Double): Double = Math.toDegrees(meters / EARTH_RADIUS_M)
 }
 
 /**

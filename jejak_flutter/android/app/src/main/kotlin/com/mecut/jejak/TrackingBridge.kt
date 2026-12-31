@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 /**
  * Connects Flutter to [TrackingManager].
  *
- * - `jejak/tracking` (methods): start {type, autoPause, weightKg}, pause, resume, stop.
+ * - `jejak/tracking` (methods): start {type, autoPause, weightKg, strideM}, pause, resume, stop.
  * - `jejak/tracking/events` (stream of maps):
  *   - `{kind: "state", reset, status, type, activityId, …, points: [[time, lat, lon, alt?, segment], …]}`.
  *     The first event after listening (and after every new recording) has `reset: true` and all points;
@@ -38,6 +38,7 @@ class TrackingBridge(
                 ActivityType.from(call.argument<String>("type") ?: ""),
                 call.argument<Boolean>("autoPause") ?: true,
                 call.argument<Double>("weightKg") ?: 65.0,
+                call.argument<Double>("strideM") ?: 0.75,
             )
             "pause" -> manager.pause()
             "resume" -> manager.resume()
@@ -89,6 +90,8 @@ class TrackingBridge(
         "currentSpeedMps" to s.currentSpeedMps,
         "elevationGainM" to s.elevationGainM,
         "gpsAccuracyM" to s.gpsAccuracyM?.toDouble(),
+        "steps" to s.steps,
+        "stepSensor" to s.stepSensor,
         "points" to s.points.subList(from, s.points.size).map { listOf(it.time, it.lat, it.lon, it.altitude, it.segment) },
     )
 }

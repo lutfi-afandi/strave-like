@@ -19,6 +19,9 @@ data class LiveStats(
     val currentSpeedMps: Double = 0.0,
     val elevationGainM: Double = 0.0,
     val gpsAccuracyM: Float? = null,
+    /** Treadmill only: steps counted while recording, and whether the phone has a step counter. */
+    val steps: Int = 0,
+    val stepSensor: Boolean = false,
 ) {
     val avgSpeedMps: Double get() = if (movingTimeMs > 0) distanceM / (movingTimeMs / 1000.0) else 0.0
     val isActive: Boolean get() = status != TrackingStatus.IDLE
@@ -34,6 +37,10 @@ class TrackingSession(
     val startTime: Long,
     private val autoPause: Boolean,
     private val autoPauseDelayMs: Long = 6_000,
+    /** Treadmill: metres per step, calibrated from the treadmill's own display (see Dart side). */
+    private val strideM: Double = 0.0,
+    /** Treadmill: false when the phone has no step counter or the permission was refused. */
+    private val stepSensor: Boolean = false,
 ) {
     var status = TrackingStatus.RECORDING
         private set
@@ -49,6 +56,12 @@ class TrackingSession(
     private val elevation = ElevationGainCounter()
     private var lastAccepted: TrackPoint? = null
     private val recent = ArrayDeque<TrackPoint>()
+
+    // Treadmill state. The step counter reports a running total since boot.
+    private var stepBase: Long? = null
+    private var steps = 0
+    private var lastStepAt: Long? = null
+    private val stepWindow = ArrayDeque<Pair<Long, Double>>() // (now, distance) for the live speed
 
     /** Adds a fix; returns the point to persist, or null when filtered out. */
     fun onLocation(raw: TrackPoint, now: Long): TrackPoint? {
@@ -101,11 +114,58 @@ class TrackingSession(
         return if (dt > 0) Geo.distance(ref, p) / dt else 0.0
     }
 
+    /**
+     * Treadmill: a new step-counter total. Steps taken while paused are skipped. Steps after an
+     * auto-pause resume the recording; the returned point (at the distance before these steps, in the
+     * new segment) must be persisted so the steps that woke it up are not lost across the segment gap.
+     */
+    fun onSteps(total: Long, now: Long, wallTime: Long): TrackPoint? {
+        val base = stepBase
+        stepBase = total
+        if (base == null || status == TrackingStatus.PAUSED) return null
+        val delta = (total - base).toInt()
+        if (delta <= 0) return null
+        lastStepAt = now
+        var boundary: TrackPoint? = null
+        if (status == TrackingStatus.AUTO_PAUSED) {
+            status = TrackingStatus.RECORDING
+            segment++
+            lastTick = now
+            boundary = treadmillPoint(wallTime).also { points += it }
+        }
+        steps += delta
+        distance += delta * strideM
+        return boundary
+    }
+
+    /** Treadmill: the point to store for this second, or null when not recording. */
+    fun sample(wallTime: Long): TrackPoint? {
+        if (type != ActivityType.TREADMILL || status != TrackingStatus.RECORDING) return null
+        return treadmillPoint(wallTime).also { points += it }
+    }
+
+    private fun treadmillPoint(wallTime: Long) =
+        TrackPoint(wallTime, Geo.latForDistance(distance), 0.0, null, null, 0f, segment)
+
     /** Advances moving time; call about once per second. */
     fun tick(now: Long) {
         val last = lastTick
         if (status == TrackingStatus.RECORDING && last != null) movingMs += now - last
         lastTick = now
+        if (type == ActivityType.TREADMILL) treadmillTick(now)
+    }
+
+    private fun treadmillTick(now: Long) {
+        // Live speed: distance over the last ~10 s. The step counter reports in bursts, so shorter is jumpy.
+        stepWindow.addLast(now to distance)
+        while (stepWindow.size > 2 && now - stepWindow.first().first > SPEED_WINDOW_TREADMILL_MS) stepWindow.removeFirst()
+        val (t0, d0) = stepWindow.first()
+        currentSpeed = if (now > t0) (distance - d0) / ((now - t0) / 1000.0) else 0.0
+        // Auto-pause when the steps stop. Without a step counter there is nothing to go by.
+        if (autoPause && stepSensor && status == TrackingStatus.RECORDING) {
+            val since = lastStepAt ?: now.also { lastStepAt = it }
+            if (now - since >= TREADMILL_AUTO_PAUSE_MS) status = TrackingStatus.AUTO_PAUSED
+        }
     }
 
     fun pause(now: Long) {
@@ -123,6 +183,8 @@ class TrackingSession(
             lastFastAt = now
             lastAccepted = null
             recent.clear()
+            stepWindow.clear()
+            lastStepAt = now
         }
     }
 
@@ -130,6 +192,9 @@ class TrackingSession(
         const val TRUSTED_REPORTED_SPEED = 0.3
         const val SPEED_WINDOW_MS = 4_000L
         const val SPEED_HISTORY_MS = 15_000L
+        const val SPEED_WINDOW_TREADMILL_MS = 10_000L
+        /** Step counters batch for a few seconds, so wait longer than the GPS auto-pause. */
+        const val TREADMILL_AUTO_PAUSE_MS = 12_000L
     }
 
     fun snapshot(): LiveStats = LiveStats(
@@ -142,6 +207,8 @@ class TrackingSession(
         movingTimeMs = movingMs,
         currentSpeedMps = if (status == TrackingStatus.RECORDING) currentSpeed else 0.0,
         elevationGainM = elevation.gain,
-        gpsAccuracyM = lastAccuracy,
+        gpsAccuracyM = if (type == ActivityType.TREADMILL) null else lastAccuracy,
+        steps = steps,
+        stepSensor = stepSensor,
     )
 }

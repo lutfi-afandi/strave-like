@@ -7,6 +7,7 @@ import 'package:jejak/data/activity_repository.dart';
 import 'package:jejak/data/database.dart';
 import 'package:jejak/data/legacy_datastore.dart';
 import 'package:jejak/data/settings_repository.dart';
+import 'package:jejak/domain/geo.dart';
 import 'package:jejak/domain/models.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -132,6 +133,67 @@ void main() {
 
   setUp(() async => dir = await Directory.systemTemp.createTemp('jejak_test'));
   tearDown(() async => dir.delete(recursive: true));
+
+  group('treadmill distance', () {
+    Future<(ActivityRepository, int)> treadmill({required double metersPerSecond}) async {
+      final db = await JejakDatabase.open(path: p.join(dir.path, 't.db'), factory: databaseFactoryFfi);
+      addTearDown(db.close);
+      final id = await db.insert('activities', {
+        'type': 'TREADMILL',
+        'title': 'Treadmill Pagi',
+        'startTime': 0,
+        'endTime': 700000,
+        'distanceM': metersPerSecond * 600,
+        'movingTimeMs': 600000,
+        'elapsedTimeMs': 700000,
+        'avgSpeedMps': metersPerSecond,
+        'maxSpeedMps': metersPerSecond,
+        'elevationGainM': 0.0,
+        'calories': 0,
+        'preview': '',
+      });
+      // 600 s at a steady pace, 100 s paused, nothing after: segment 1 holds a single point.
+      for (var i = 0; i <= 600; i++) {
+        await db.insert('track_points', {
+          'activityId': id,
+          'time': i * 1000,
+          'lat': Geo.latForDistance(i * metersPerSecond),
+          'lon': 0.0,
+          'accuracy': 0.0,
+          'segment': 0,
+        });
+      }
+      await db.insert('track_points', {
+        'activityId': id,
+        'time': 700000,
+        'lat': Geo.latForDistance(600 * metersPerSecond),
+        'lon': 0.0,
+        'accuracy': 0.0,
+        'segment': 1,
+      });
+      return (ActivityRepository(db, weightKg: () => 70), id);
+    }
+
+    test('scales a step-counted distance', () async {
+      final (repo, id) = await treadmill(metersPerSecond: 1.5); // estimated 900 m
+      expect(await repo.setTreadmillDistance(id, 1500), closeTo(900, 0.01));
+      final a = (await repo.get(id))!;
+      expect(a.distanceM, closeTo(1500, 0.01));
+      expect(a.avgSpeedMps, closeTo(2.5, 0.0001));
+      expect(a.calories, 108); // 9 km/h counts as running: 1.036 * 70 * 1.5
+      final d = (await repo.detail(id))!;
+      expect(d.stats.splits.first.durationMs, closeTo(400000, 2));
+    });
+
+    test('spreads the distance evenly when no steps were counted', () async {
+      final (repo, id) = await treadmill(metersPerSecond: 0);
+      expect(await repo.setTreadmillDistance(id, 600), 0);
+      final a = (await repo.get(id))!;
+      expect(a.distanceM, closeTo(600, 0.01));
+      expect(a.movingTimeMs, 600000); // the pause adds no time
+      expect(a.avgSpeedMps, closeTo(1, 0.0001));
+    });
+  });
 
   group('database left by the Kotlin app', () {
     test('history, detail, rename and cascading delete', () async {

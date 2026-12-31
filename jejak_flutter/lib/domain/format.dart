@@ -32,6 +32,17 @@ abstract final class Format {
 
   static String elevation(double m) => '${m.truncate()} m';
 
+  /// Whole number with Indonesian thousands dots: 12345 -> "12.345".
+  static String count(int n) {
+    final digits = n.abs().toString();
+    final out = StringBuffer(n < 0 ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write('.');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
   static DateTime _local(int epochMs) => DateTime.fromMillisecondsSinceEpoch(epochMs);
 
   /// "Selasa, 8 Des 2026 · 12:34"

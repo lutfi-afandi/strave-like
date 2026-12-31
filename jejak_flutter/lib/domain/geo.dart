@@ -17,6 +17,10 @@ abstract final class Geo {
   }
 
   static double between(TrackPoint a, TrackPoint b) => distance(a.lat, a.lon, b.lat, b.lon);
+
+  /// Treadmill points are stored along the prime meridian with the latitude encoding the distance
+  /// covered so far, so [between] two of them is exactly the distance walked (same as Geo.kt).
+  static double latForDistance(double meters) => meters / _earthRadiusM * 180 / math.pi;
 }
 
 /// Counts climbing while ignoring GPS altitude noise: a climb only counts

@@ -41,13 +41,20 @@ class ShareContent {
     required this.speedValue,
     required this.speedUnit,
     required this.speedLabel,
-    required this.elevation,
-    required this.calories,
+    required this.extraLabel,
+    required this.extraValue,
     required this.route,
+    this.profile = const [],
   });
 
-  final String title, subtitle, distanceKm, duration, speedValue, speedUnit, speedLabel, elevation, calories;
+  final String title, subtitle, distanceKm, duration, speedValue, speedUnit, speedLabel;
+
+  /// The fourth figure: elevation outdoors, calories on a treadmill.
+  final String extraLabel, extraValue;
   final List<(double, double)> route;
+
+  /// Treadmill: speed samples drawn as a line where the route would go (no route to draw).
+  final List<double> profile;
 }
 
 /// The overlay cropped to its visible pixels; [home] is where the template places it on the canvas.
@@ -255,7 +262,7 @@ abstract final class ShareRenderer {
       y += 240;
     }
     // y ends at 1140: route box 1170..1670, wordmark at 1790 (canvas is 1920 tall).
-    _route(c, s.route, Rect.fromLTRB(cx - 250, y + 30, cx + 250, y + 530), color.route, 14, shadow);
+    _trace(c, s, Rect.fromLTRB(cx - 250, y + 30, cx + 250, y + 530), color.route, 14, shadow);
     _wordmark(c, cx, y + 650, color.text, _Align.center, shadow);
   }
 
@@ -300,9 +307,9 @@ abstract final class ShareRenderer {
       shadow,
     );
 
-    _route(c, s.route, const Rect.fromLTRB(150, 680, _w - 150, 1460), color.route, 18, shadow);
+    _trace(c, s, const Rect.fromLTRB(150, 680, _w - 150, 1460), color.route, 18, shadow);
 
-    final cols = [(s.speedLabel, '${s.speedValue}${s.speedUnit}'), ('Waktu', s.duration), ('Elevasi', s.elevation)];
+    final cols = [(s.speedLabel, '${s.speedValue}${s.speedUnit}'), ('Waktu', s.duration), (s.extraLabel, s.extraValue)];
     const colW = (_w - left * 2) / 3;
     for (final (i, (label, value)) in cols.indexed) {
       final x = left + colW * i;
@@ -353,7 +360,7 @@ abstract final class ShareRenderer {
       RRect.fromRectAndRadius(tile, const Radius.circular(36)),
       Paint()..color = lightCard ? const Color(0xFFD3F1E3) : const Color(0x14FFFFFF),
     );
-    _route(c, s.route, tile.deflate(36), lightCard ? _emerald : _emeraldLight, 11, false);
+    _trace(c, s, tile.deflate(36), lightCard ? _emerald : _emeraldLight, 11, false);
 
     final gx = tile.right + 56;
     final gw = (card.right - pad - gx) / 2;
@@ -361,7 +368,7 @@ abstract final class ShareRenderer {
       ('Jarak', '${s.distanceKm} km'),
       ('Waktu', s.duration),
       (s.speedLabel, '${s.speedValue}${s.speedUnit}'),
-      ('Elevasi', s.elevation),
+      (s.extraLabel, s.extraValue),
     ];
     for (final (i, (label, value)) in cells.indexed) {
       final x = gx + (i % 2) * gw;
@@ -516,14 +523,13 @@ abstract final class ShareRenderer {
       ..restore();
   }
 
-  static void _route(Canvas c, List<(double, double)> latLon, Rect box, Color color, double width, bool shadow) {
-    final pts = RouteProjection.normalize(latLon);
-    if (pts.isEmpty) return;
-    final side = math.min(box.width, box.height);
-    final dx = box.center.dx - side / 2, dy = box.center.dy - side / 2;
+  /// The route, or for a treadmill (no route) its speed profile, drawn in the same style.
+  static void _trace(Canvas c, ShareContent s, Rect box, Color color, double width, bool shadow) {
+    final pts = s.route.length >= 2 ? _routePoints(s.route, box) : _profilePoints(s.profile, box);
+    if (pts.length < 2) return;
     final path = Path();
     for (final (i, p) in pts.indexed) {
-      i == 0 ? path.moveTo(dx + p.dx * side, dy + p.dy * side) : path.lineTo(dx + p.dx * side, dy + p.dy * side);
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
     Paint stroke(Color col) => Paint()
       ..style = PaintingStyle.stroke
@@ -540,8 +546,39 @@ abstract final class ShareRenderer {
     }
     c.drawPath(path, stroke(color));
     // Finish marker: ringed dot at the last point.
-    final end = Offset(dx + pts.last.dx * side, dy + pts.last.dy * side);
+    final end = pts.last;
     c.drawCircle(end, width * 1.4, Paint()..color = color);
     c.drawCircle(end, width * 0.6, Paint()..color = const Color(0xFFFFFFFF));
+  }
+
+  /// Route in its real proportions, centred in the largest square that fits [box].
+  static List<Offset> _routePoints(List<(double, double)> latLon, Rect box) {
+    final side = math.min(box.width, box.height);
+    final dx = box.center.dx - side / 2, dy = box.center.dy - side / 2;
+    return [for (final p in RouteProjection.normalize(latLon)) Offset(dx + p.dx * side, dy + p.dy * side)];
+  }
+
+  /// Speed over the session, left to right across [box], in a band through its middle (faster is
+  /// higher). Lightly smoothed: step-counter speeds come in bursts.
+  static List<Offset> _profilePoints(List<double> speeds, Rect box) {
+    if (speeds.length < 2) return const [];
+    final smooth = [
+      for (var i = 0; i < speeds.length; i++)
+        () {
+          final from = math.max(0, i - 3), to = math.min(speeds.length, i + 4);
+          return speeds.sublist(from, to).reduce((a, b) => a + b) / (to - from);
+        }(),
+    ];
+    final lo = smooth.reduce(math.min), hi = smooth.reduce(math.max);
+    final band = box.height * 0.42;
+    final range = hi - lo;
+    return [
+      for (final (i, v) in smooth.indexed)
+        Offset(
+          box.left + box.width * i / (smooth.length - 1),
+          // A steady pace stays a flat line in the middle rather than magnifying noise.
+          box.center.dy + band / 2 - (range < 0.05 ? band / 2 : band * (v - lo) / range),
+        ),
+    ];
   }
 }
