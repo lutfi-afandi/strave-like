@@ -24,7 +24,10 @@ class JCard extends StatelessWidget {
       color: c,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }
@@ -60,19 +63,27 @@ class MetricRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: jc.cardLine),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: context.tt.titleSmall),
-              Text(helper, style: context.tt.bodySmall?.copyWith(color: jc.muted)),
-            ]),
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            ?trailing,
-            Text(value, style: statStyle(24).copyWith(color: accent ?? context.cs.onSurface)),
-            Text(unit, style: context.tt.labelSmall?.copyWith(color: jc.muted)),
-          ]),
-        ]),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.tt.titleSmall),
+                  Text(helper, style: context.tt.bodySmall?.copyWith(color: jc.muted)),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                ?trailing,
+                Text(value, style: statStyle(24).copyWith(color: accent ?? context.cs.onSurface)),
+                Text(unit, style: context.tt.labelSmall?.copyWith(color: jc.muted)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -103,20 +114,23 @@ class StatTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: container, borderRadius: BorderRadius.circular(22)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 20, color: accent),
             ),
-            child: Icon(icon, size: 20, color: accent),
-          ),
-          const SizedBox(height: 10),
-          ValueWithUnit(value: value, unit: unit, size: 22, color: context.cs.onSurface, unitColor: jc.muted),
-          Text(label, style: context.tt.labelMedium?.copyWith(color: jc.muted)),
-        ]),
+            const SizedBox(height: 10),
+            ValueWithUnit(value: value, unit: unit, size: 22, color: context.cs.onSurface, unitColor: jc.muted),
+            Text(label, style: context.tt.labelMedium?.copyWith(color: jc.muted)),
+          ],
+        ),
       ),
     );
   }
@@ -129,10 +143,14 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 12),
-        child: Row(children: [
-          Expanded(child: Semantics(header: true, child: Text(title, style: context.tt.titleLarge))),
-          ?trailing,
-        ]),
-      );
+    padding: const EdgeInsets.only(top: 8, bottom: 12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(header: true, child: Text(title, style: context.tt.titleLarge)),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
 }

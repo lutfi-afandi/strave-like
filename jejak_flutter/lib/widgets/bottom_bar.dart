@@ -29,9 +29,9 @@ class JejakBottomBar extends StatelessWidget {
           height: 72,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [
-              for (final item in items) Expanded(child: _tab(context, jc, item, item.route == selected)),
-            ]),
+            child: Row(
+              children: [for (final item in items) Expanded(child: _tab(context, jc, item, item.route == selected))],
+            ),
           ),
         ),
       ),
@@ -51,21 +51,23 @@ class JejakBottomBar extends StatelessWidget {
         child: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: isSel ? primary : jc.muted),
           duration: const Duration(milliseconds: 200),
-          builder: (context, tint, _) => Column(children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 28,
-              height: 3,
-              decoration: BoxDecoration(
-                color: isSel ? primary : Colors.transparent,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+          builder: (context, tint, _) => Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 28,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: isSel ? primary : Colors.transparent,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Icon(item.icon, size: 24, color: tint),
-            const SizedBox(height: 2),
-            Text(item.label, style: context.tt.labelSmall?.copyWith(color: tint)),
-          ]),
+              const SizedBox(height: 10),
+              Icon(item.icon, size: 24, color: tint),
+              const SizedBox(height: 2),
+              Text(item.label, style: context.tt.labelSmall?.copyWith(color: tint)),
+            ],
+          ),
         ),
       ),
     );

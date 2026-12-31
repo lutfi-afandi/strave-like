@@ -70,8 +70,12 @@ class PillTabs<T> extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 Flexible(
-                  child: Text(label(option),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.labelLarge?.copyWith(color: fg)),
+                  child: Text(
+                    label(option),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.tt.labelLarge?.copyWith(color: fg),
+                  ),
                 ),
               ],
             ),
@@ -130,10 +134,12 @@ class DoubleChevron extends StatelessWidget {
       child: SizedBox(
         width: 24,
         height: 18,
-        child: Stack(children: [
-          Icon(Icons.chevron_right_rounded, size: 18, color: c),
-          Positioned(left: 6, child: Icon(Icons.chevron_right_rounded, size: 18, color: c)),
-        ]),
+        child: Stack(
+          children: [
+            Icon(Icons.chevron_right_rounded, size: 18, color: c),
+            Positioned(left: 6, child: Icon(Icons.chevron_right_rounded, size: 18, color: c)),
+          ],
+        ),
       ),
     );
   }
@@ -148,19 +154,19 @@ class SquareIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: Material(
-          color: context.jc.card,
-          elevation: 2,
-          shadowColor: Colors.black38,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onPressed,
-            child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 22, color: context.cs.onSurface)),
-          ),
-        ),
-      );
+    message: tooltip,
+    child: Material(
+      color: context.jc.card,
+      elevation: 2,
+      shadowColor: Colors.black38,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onPressed,
+        child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 22, color: context.cs.onSurface)),
+      ),
+    ),
+  );
 }
 
 /// Big round control used while recording.
@@ -184,18 +190,22 @@ class RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: Material(
-          color: color,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () {
-              HapticFeedback.vibrate();
-              onPressed();
-            },
-            child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.42, color: contentColor)),
-          ),
+    message: tooltip,
+    child: Material(
+      color: color,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          HapticFeedback.vibrate();
+          onPressed();
+        },
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(icon, size: size * 0.42, color: contentColor),
         ),
-      );
+      ),
+    ),
+  );
 }

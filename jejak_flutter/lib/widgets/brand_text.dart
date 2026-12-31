@@ -16,7 +16,14 @@ Gradient brandGradient(BuildContext context) => context.isDark
 /// The gradient is a paint shader rather than a ShaderMask: script swashes reach outside the text
 /// box, and a mask would leave those parts unpainted (white blobs under "g" and "j").
 class GradientText extends StatelessWidget {
-  const GradientText(this.text, {super.key, required this.style, required this.gradient, this.maxLines = 1, this.textAlign});
+  const GradientText(
+    this.text, {
+    super.key,
+    required this.style,
+    required this.gradient,
+    this.maxLines = 1,
+    this.textAlign,
+  });
   final String text;
   final TextStyle style;
   final Gradient gradient;
@@ -24,26 +31,30 @@ class GradientText extends StatelessWidget {
   final TextAlign? textAlign;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          maxLines: maxLines,
-          ellipsis: '…',
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final g = gradient;
-        final shaderGradient = g is LinearGradient
-            ? LinearGradient(colors: g.colors, stops: g.stops, begin: Alignment.topLeft, end: Alignment.bottomRight)
-            : g;
-        final paint = Paint()..shader = shaderGradient.createShader(Offset.zero & painter.size);
-        painter.dispose();
-        return Text(text,
-            style: style.copyWith(foreground: paint),
-            maxLines: maxLines,
-            overflow: TextOverflow.ellipsis,
-            textAlign: textAlign);
-      });
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        maxLines: maxLines,
+        ellipsis: '…',
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: constraints.maxWidth);
+      final g = gradient;
+      final shaderGradient = g is LinearGradient
+          ? LinearGradient(colors: g.colors, stops: g.stops, begin: Alignment.topLeft, end: Alignment.bottomRight)
+          : g;
+      final paint = Paint()..shader = shaderGradient.createShader(Offset.zero & painter.size);
+      painter.dispose();
+      return Text(
+        text,
+        style: style.copyWith(foreground: paint),
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        textAlign: textAlign,
+      );
+    },
+  );
 }
 
 /// Brush-script text with optional gradient fill, outline and shadow.
@@ -87,14 +98,16 @@ class ScriptText extends StatelessWidget {
         : layer(base.copyWith(color: color ?? context.cs.onSurface));
 
     final under = outline != null
-        ? layer(base.copyWith(
-            shadows: shadows,
-            foreground: Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = outlineWidth
-              ..strokeJoin = StrokeJoin.round
-              ..color = outline!,
-          ))
+        ? layer(
+            base.copyWith(
+              shadows: shadows,
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = outlineWidth
+                ..strokeJoin = StrokeJoin.round
+                ..color = outline!,
+            ),
+          )
         : (shadows != null ? layer(base.copyWith(color: Colors.transparent, shadows: shadows)) : null);
 
     // Script swashes overhang their advance width; a little side room stops them being clipped.
@@ -102,7 +115,12 @@ class ScriptText extends StatelessWidget {
       padding: const EdgeInsets.only(left: 2, right: 8),
       child: under == null
           ? fill
-          : Stack(children: [ExcludeSemantics(child: under), fill]),
+          : Stack(
+              children: [
+                ExcludeSemantics(child: under),
+                fill,
+              ],
+            ),
     );
   }
 }
@@ -130,7 +148,10 @@ class Wordmark extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           // Same style on both parts, so aligned tops mean aligned baselines.
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [word, Text('.', style: style.copyWith(color: Palette.amber))],
+          children: [
+            word,
+            Text('.', style: style.copyWith(color: Palette.amber)),
+          ],
         ),
       ),
     );
@@ -149,20 +170,20 @@ class HandNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Transform.rotate(
-        angle: tilt * math.pi / 180,
-        child: Text(
-          text,
-          maxLines: 1,
-          style: TextStyle(
-            fontFamily: Fonts.caveat,
-            fontWeight: FontWeight.w700,
-            fontSize: fontSize,
-            height: 1,
-            color: color,
-            shadows: const [Shadow(color: Color(0x1F000000), offset: Offset(0, 2), blurRadius: 4)],
-          ),
-        ),
-      );
+    angle: tilt * math.pi / 180,
+    child: Text(
+      text,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: Fonts.caveat,
+        fontWeight: FontWeight.w700,
+        fontSize: fontSize,
+        height: 1,
+        color: color,
+        shadows: const [Shadow(color: Color(0x1F000000), offset: Offset(0, 2), blurRadius: 4)],
+      ),
+    ),
+  );
 }
 
 /// Reveals [child] left → right like ink being written, with a soft feathered pen edge.
@@ -183,8 +204,9 @@ class WriteOn extends StatelessWidget {
       shaderCallback: (rect) {
         final band = rect.width * feather;
         final edge = -band + (rect.width + band) * p;
-        return const LinearGradient(colors: [Colors.black, Colors.transparent])
-            .createShader(Rect.fromLTWH(edge, 0, math.max(band, 1), rect.height));
+        return const LinearGradient(
+          colors: [Colors.black, Colors.transparent],
+        ).createShader(Rect.fromLTWH(edge, 0, math.max(band, 1), rect.height));
       },
       child: child,
     );

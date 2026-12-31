@@ -16,8 +16,13 @@ abstract final class Fonts {
 }
 
 /// Compose sizes are given as size + line height; Flutter wants line height as a ratio.
-TextStyle _t(String family, FontWeight weight, double size, double lineHeight, [double spacing = 0]) =>
-    TextStyle(fontFamily: family, fontWeight: weight, fontSize: size, height: lineHeight / size, letterSpacing: spacing);
+TextStyle _t(String family, FontWeight weight, double size, double lineHeight, [double spacing = 0]) => TextStyle(
+  fontFamily: family,
+  fontWeight: weight,
+  fontSize: size,
+  height: lineHeight / size,
+  letterSpacing: spacing,
+);
 
 const _r = FontWeight.w400, _m = FontWeight.w500, _sb = FontWeight.w600, _b = FontWeight.w700, _xb = FontWeight.w800;
 

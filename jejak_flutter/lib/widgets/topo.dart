@@ -50,16 +50,18 @@ abstract final class TopoLines {
           });
           for (var ring = 1; ring <= rings; ring++) {
             final r = base * ring;
-            out.add(List.generate(97, (i) {
-              final t = (i / 96) * 2 * math.pi;
-              // Wobble grows with the ring so outer lines look looser, like real terrain.
-              var wobble = 0.0;
-              for (final (n, a, p) in waves) {
-                wobble += a * math.sin(n * t + p + ring * 0.35);
-              }
-              final rr = r * (1 + wobble * (0.6 + ring * 0.08));
-              return Offset(cx + rr * math.cos(t), cy + rr * math.sin(t) * 0.8);
-            }));
+            out.add(
+              List.generate(97, (i) {
+                final t = (i / 96) * 2 * math.pi;
+                // Wobble grows with the ring so outer lines look looser, like real terrain.
+                var wobble = 0.0;
+                for (final (n, a, p) in waves) {
+                  wobble += a * math.sin(n * t + p + ring * 0.35);
+                }
+                final rr = r * (1 + wobble * (0.6 + ring * 0.08));
+                return Offset(cx + rr * math.cos(t), cy + rr * math.sin(t) * 0.8);
+              }),
+            );
           }
         }
         return out;
@@ -88,7 +90,11 @@ class TopoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(TopoPainter old) =>
-      old.color != color || old.seed != seed || old.strokeWidth != strokeWidth || old.hills != hills || old.rings != rings;
+      old.color != color ||
+      old.seed != seed ||
+      old.strokeWidth != strokeWidth ||
+      old.hills != hills ||
+      old.rings != rings;
 }
 
 /// Opaque strip behind the status bar so scrolled content never collides with system icons.
@@ -120,7 +126,7 @@ class TopoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: TopoPainter(color: color, seed: seed, strokeWidth: strokeWidth, hills: hills, rings: rings),
-        child: child,
-      );
+    painter: TopoPainter(color: color, seed: seed, strokeWidth: strokeWidth, hills: hills, rings: rings),
+    child: child,
+  );
 }

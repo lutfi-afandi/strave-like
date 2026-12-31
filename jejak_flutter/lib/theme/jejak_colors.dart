@@ -94,23 +94,22 @@ class JejakColors extends ThemeExtension<JejakColors> {
     Color? muted,
     Color? route,
     Color? topo,
-  }) =>
-      JejakColors(
-        ink: ink ?? this.ink,
-        onInk: onInk ?? this.onInk,
-        onInkMuted: onInkMuted ?? this.onInkMuted,
-        card: card ?? this.card,
-        cardLine: cardLine ?? this.cardLine,
-        mint: mint ?? this.mint,
-        onMint: onMint ?? this.onMint,
-        amberSoft: amberSoft ?? this.amberSoft,
-        amber: amber ?? this.amber,
-        mist: mist ?? this.mist,
-        mistDeep: mistDeep ?? this.mistDeep,
-        muted: muted ?? this.muted,
-        route: route ?? this.route,
-        topo: topo ?? this.topo,
-      );
+  }) => JejakColors(
+    ink: ink ?? this.ink,
+    onInk: onInk ?? this.onInk,
+    onInkMuted: onInkMuted ?? this.onInkMuted,
+    card: card ?? this.card,
+    cardLine: cardLine ?? this.cardLine,
+    mint: mint ?? this.mint,
+    onMint: onMint ?? this.onMint,
+    amberSoft: amberSoft ?? this.amberSoft,
+    amber: amber ?? this.amber,
+    mist: mist ?? this.mist,
+    mistDeep: mistDeep ?? this.mistDeep,
+    muted: muted ?? this.muted,
+    route: route ?? this.route,
+    topo: topo ?? this.topo,
+  );
 
   @override
   JejakColors lerp(JejakColors? other, double t) {
