@@ -24,7 +24,7 @@ android {
         applicationId = "com.mecut.track.flutter"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 26 // same as the Kotlin app; adaptive icon only
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -41,4 +41,12 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// Native recorder (stage 3): same libraries and versions as the Kotlin app.
+dependencies {
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.lifecycle:lifecycle-service:2.9.4")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }

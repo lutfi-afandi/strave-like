@@ -84,6 +84,12 @@ ThemeData _build(ColorScheme scheme, JejakColors jc) {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl))),
     ),
     inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+    // Compose Material 3 1.4 (BOM 2025.12) draws the 2024 slider and spinner; Flutter needs opting in.
+    // ignore: deprecated_member_use
+    sliderTheme: const SliderThemeData(year2023: false),
+    // ignore: deprecated_member_use
+    progressIndicatorTheme: const ProgressIndicatorThemeData(year2023: false),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
   );
 }
 
