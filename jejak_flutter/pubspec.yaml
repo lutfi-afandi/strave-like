@@ -1,5 +1,5 @@
 name: jejak
-description: "A new Flutter project."
+description: "Jejak: rekam lari, jalan, dan gowes, lalu bagikan jejakmu."
 publish_to: 'none'
 version: 0.1.0
 
@@ -17,3 +17,38 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    # UI text and every statistic.
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/poppins_regular.ttf
+          weight: 400
+        - asset: assets/fonts/poppins_medium.ttf
+          weight: 500
+        - asset: assets/fonts/poppins_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/poppins_bold.ttf
+          weight: 700
+        - asset: assets/fonts/poppins_extrabold.ttf
+          weight: 800
+    # Headlines and greetings only.
+    - family: Raleway
+      fonts:
+        - asset: assets/fonts/raleway_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/raleway_bold.ttf
+          weight: 700
+        - asset: assets/fonts/raleway_extrabold.ttf
+          weight: 800
+        - asset: assets/fonts/raleway_bold_italic.ttf
+          weight: 700
+          style: italic
+    # Brush lettering: wordmark, greetings, activity titles. Never numbers.
+    - family: KaushanScript
+      fonts:
+        - asset: assets/fonts/kaushan_script.ttf
+    # Handwritten margin notes ("tercepat!").
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/caveat_bold.ttf
+          weight: 700
