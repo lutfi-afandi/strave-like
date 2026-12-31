@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Split;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../app/motion.dart';
 import '../../app/services.dart';
 import '../../data/activity_repository.dart';
 import '../../domain/format.dart';
@@ -17,6 +18,7 @@ import '../../widgets/cards.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/route_map.dart';
 import '../../widgets/stat_pill.dart';
+import '../share/share_screen.dart';
 import 'title_sheet.dart';
 
 const _mapHeight = 380.0;
@@ -109,9 +111,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  void _share() => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('Layar Bagikan menyusul di tahap 5')));
+  void _share() => Navigator.of(context).push(SharedAxisRoute<void>(ShareScreen(activityId: widget.activityId)));
 
   @override
   Widget build(BuildContext context) {
