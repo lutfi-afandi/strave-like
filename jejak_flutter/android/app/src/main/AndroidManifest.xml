@@ -18,9 +18,12 @@
 
     <!-- JejakApp holds the recorder that the service and the Flutter bridge share. -->
     <application
-        android:label="Jejak"
+        android:label="${appLabel}"
         android:name=".JejakApp"
-        android:icon="@mipmap/ic_launcher">
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

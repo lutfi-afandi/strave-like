@@ -1,9 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing: the same keystore.properties and key as the Kotlin app, kept outside git at
+// the repo root. Without it, release falls back to the debug key (can't update the store app).
+val repoRoot = rootProject.projectDir.resolve("../..").canonicalFile
+val keystoreProps = Properties().apply {
+    val f = repoRoot.resolve("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+// storeFile was written relative to the Kotlin app module (app/); accept repo-root paths too.
+fun keystoreFile(path: String) =
+    listOf(repoRoot.resolve(path), repoRoot.resolve("app").resolve(path)).firstOrNull { it.exists() }
+        ?: repoRoot.resolve(path)
 
 android {
     namespace = "com.mecut.jejak"
@@ -20,21 +34,36 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.mecut.track.flutter"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Same id as the Kotlin app, so release 1.0 installs as an update and keeps its data.
+        applicationId = "com.mecut.track"
         minSdk = 26 // same as the Kotlin app; adaptive icon only
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Jejak"
+    }
+
+    signingConfigs {
+        if (keystoreProps.isNotEmpty()) create("release") {
+            storeFile = keystoreFile(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
+        debug {
+            // Debug is signed with another key, so it can't replace the real app: install it
+            // next to it under its own id and name.
+            applicationIdSuffix = ".flutter"
+            manifestPlaceholders["appLabel"] = "Jejak Dev"
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }
